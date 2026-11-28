@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ampel-Helden</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ampel-Helden">
+<meta name="theme-color" content="#4f9f3a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
@@ -31,7 +36,8 @@
 html{height:100%;box-sizing:border-box}
 *,*::before,*::after{box-sizing:border-box}
 body{height:100%;margin:0;background:var(--grass-deep);color:var(--ink);font-family:var(--body);overflow:hidden;
-  -webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
 canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 
 /* ---------- HUD ---------- */
@@ -98,7 +104,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;width:100%}
 .lvl{border:0;cursor:pointer;background:var(--paper);border-radius:24px;box-shadow:0 6px 0 rgba(35,48,71,.22);padding:16px 14px 14px;
   display:flex;flex-direction:column;align-items:center;gap:6px;font-family:var(--body);color:var(--ink);transition:transform .1s}
-.lvl:hover{transform:translateY(-3px)}
+@media (hover:hover){ .lvl:hover{transform:translateY(-3px)} }
 .lvl:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(35,48,71,.22)}
 .lvl .sign{width:58px;height:58px;border-radius:50%;background:#fff;border:7px solid #e53935;display:grid;place-items:center;
   font-family:var(--display);font-weight:700;font-size:26px}
@@ -107,7 +113,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
 .lvl .st{font-size:22px;letter-spacing:2px;color:#f5b700}
 .lvl .st .off{color:#d8ccb4}
 .lvl[disabled]{cursor:not-allowed;opacity:.6;filter:grayscale(.7)}
-.lvl[disabled]:hover{transform:none}
+@media (hover:hover){ .lvl[disabled]:hover{transform:none} }
 .lvl.endless .sign{border-color:var(--sky-deep);font-size:28px}
 
 /* intro */
@@ -1237,6 +1243,10 @@ function togglePause(){
   G.paused = !G.paused; show(G.paused ? 'pause' : null);
   if (G.paused) $('btnResume').focus();
 }
+['gesturestart','gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), {passive:false}));
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 350 && e.target === C) e.preventDefault(); lastTouchEnd = n; }, {passive:false});
+document.addEventListener('touchstart', () => Snd.init(), {passive:true});
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.running && !G.paused && !G.over) togglePause(); });
 
 $('btnPlay').onclick = () => { Snd.init(); buildLevels(); show('levels'); };
