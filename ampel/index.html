@@ -132,6 +132,41 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
 .stats{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
 .keys{font-size:14px;opacity:.75}
+
+/* mode tabs */
+.tabs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.tab{font-family:var(--display);font-weight:600;font-size:21px;border:0;border-radius:18px;padding:12px 22px;cursor:pointer;
+  background:rgba(255,250,240,.6);color:var(--ink);box-shadow:0 4px 0 rgba(35,48,71,.15);display:flex;align-items:center;gap:8px}
+.tab[aria-pressed="true"]{background:var(--paper);box-shadow:0 4px 0 rgba(35,48,71,.3),inset 0 0 0 4px var(--sun)}
+.tab em{font-style:normal;font-size:13px;background:var(--tomato);color:#fff;border-radius:999px;padding:2px 8px}
+.tab:focus-visible{outline:4px solid var(--sky-deep);outline-offset:3px}
+.modehint{margin:0;background:var(--paper);border-radius:16px;padding:8px 16px;font-size:16px;max-width:60ch;text-align:center}
+.lvl.takt .sign{border-color:var(--sky-deep)}
+
+/* takt panel */
+.sheet{position:fixed;z-index:7;background:var(--paper);border-radius:24px;box-shadow:0 8px 0 rgba(35,48,71,.22),0 10px 30px rgba(35,48,71,.2);
+  padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;
+  right:max(12px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 70px);width:min(350px,calc(100vw - 24px))}
+.sheetHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sheetHead h3{margin:0;font-family:var(--display);font-weight:700;font-size:24px}
+.iconbtn.sm{width:40px;height:40px;font-size:18px;background:#efe6d2}
+#tkBar{width:100%;height:44px;display:block}
+.tkInfo{margin:-4px 0 0;font-size:14px;color:#55627a;text-align:center}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f6eedb;border-radius:16px;padding:8px 8px 8px 12px}
+.srow .lab{font-weight:800;font-size:15px;line-height:1.2;min-width:0}
+.srow .dir{font-family:var(--display);font-size:22px;color:#1fae5b;margin-right:4px}
+.step{display:flex;align-items:center;gap:6px;flex:none}
+.stepb{width:48px;height:48px;border-radius:50%;border:0;background:var(--sky-deep);color:#fff;font-family:var(--display);font-weight:700;font-size:28px;line-height:1;
+  box-shadow:0 4px 0 #2366a8;cursor:pointer;display:grid;place-items:center}
+.stepb:active{transform:translateY(3px);box-shadow:0 1px 0 #2366a8}
+.stepb:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+.step .val{min-width:52px;text-align:center;font-family:var(--display);font-weight:700;font-size:22px}
+.tkNote{margin:0;font-size:14px;color:#55627a}
+#tkAll{font-size:17px;padding:10px 14px}
+@media (orientation:landscape) and (min-width:601px){ body.panel-open #toast{left:calc((100vw - 370px)/2);max-width:calc(100vw - 420px)} }
+@media (orientation:portrait), (max-width:600px){
+  .sheet{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto}
+}
 @media (max-width:700px){
   #hudName{display:none}
   #hudJam{width:120px}
@@ -160,8 +195,24 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
   <div class="pill" id="hudName">Level</div>
   <div class="pill" id="hudProg"><span aria-hidden="true">🚗</span><div class="bar" id="progBar"><i></i></div><span class="num" id="progTxt">0/0</span></div>
   <div class="pill" id="hearts" aria-label="Leben">❤️❤️❤️</div>
+  <div class="pill" id="wavePill" hidden aria-label="Grüne Welle">🌊 <span class="num" id="waveTxt">0 %</span></div>
   <div class="pill" id="hudJam"><span class="lbl">Stau</span><div class="bar" id="jamBar"><i></i></div><span id="jamFace" aria-hidden="true">🙂</span></div>
+  <button class="iconbtn" id="btnSpeed" hidden aria-label="Spielgeschwindigkeit ändern" style="font-family:var(--display);font-weight:700;font-size:17px">1×</button>
   <button class="iconbtn" id="btnSound" aria-label="Ton an oder aus">🔊</button>
+</div>
+
+<div id="taktPanel" class="sheet" hidden role="dialog" aria-label="Ampel einstellen">
+  <div class="sheetHead"><h3 id="tkTitle">Ampel 1</h3><button class="iconbtn sm" id="tkClose" aria-label="Schließen">✕</button></div>
+  <canvas id="tkBar" aria-hidden="true"></canvas>
+  <p class="tkInfo" id="tkCycle"></p>
+  <div class="srow"><span class="lab"><b class="dir">↔</b>Grün für links und rechts</span>
+    <div class="step"><button class="stepb" data-k="gH" data-d="-1" aria-label="Weniger Grün links und rechts">−</button><span class="val num" id="tkH">6 s</span><button class="stepb" data-k="gH" data-d="1" aria-label="Mehr Grün links und rechts">+</button></div></div>
+  <div class="srow"><span class="lab"><b class="dir">↕</b>Grün für oben und unten</span>
+    <div class="step"><button class="stepb" data-k="gV" data-d="-1" aria-label="Weniger Grün oben und unten">−</button><span class="val num" id="tkV">6 s</span><button class="stepb" data-k="gV" data-d="1" aria-label="Mehr Grün oben und unten">+</button></div></div>
+  <div class="srow" id="tkOffRow"><span class="lab"><b class="dir">🌊</b><span id="tkOffLab">Wird später grün als Ampel 1</span></span>
+    <div class="step" id="tkOffStep"><button class="stepb" data-k="off" data-d="-1" aria-label="Früher grün">−</button><span class="val num" id="tkOff">0 s</span><button class="stepb" data-k="off" data-d="1" aria-label="Später grün">+</button></div></div>
+  <p class="tkNote" id="tkOffNote" hidden>Das ist die erste Ampel. Bei den anderen stellst du ein, wie viel später sie grün werden.</p>
+  <button class="btn small yellow" id="tkAll">Gleiche Zeiten für alle Ampeln</button>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -182,6 +233,11 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
 <div class="screen" id="levels" hidden>
   <div class="lvlwrap">
     <h2>Wähle deine Aufgabe</h2>
+    <div class="tabs" role="group" aria-label="Spielart">
+      <button class="tab" id="tabM" aria-pressed="true"><span aria-hidden="true">👆</span> Selbst schalten</button>
+      <button class="tab" id="tabT" aria-pressed="false"><span aria-hidden="true">⏱️</span> Ampel-Takt <em>neu</em></button>
+    </div>
+    <p class="modehint" id="modeHint"></p>
     <div class="grid" id="lvlGrid"></div>
     <div class="row"><button class="btn small blue" id="btnHome">Zurück</button></div>
   </div>
@@ -319,12 +375,32 @@ const ENDLESS = { name:'Endlos-Stadt', h:[.33,.67], v:[.24,.5,.76], goal:Infinit
   mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.5}, waves:true,
   intro:'Hier hört der Verkehr nie auf, und es wird immer mehr! Wie viele Fahrzeuge schaffst du, bevor es zu viel Stau gibt oder dreimal kracht?' };
 
+/* Takt-Aufgaben: Ampeln schalten von selbst, man stellt die Grünzeiten ein.
+   dirW = wie viel Verkehr aus welcher Richtung kommt, prog = Startzeiten (absichtlich nicht optimal). */
+const TAKT_LEVELS = [
+  { takt:true, name:'Falsch eingestellt!', h:[.5], v:[.5], goal:30, rate:4.2, mix:{car:1}, dirW:{E:1,W:1,S:1,N:1}, prog:{gH:22, gV:2}, icons:'🚗 ⏱️',
+    intro:'Oh je, diese Ampel ist falsch eingestellt: Links und rechts ist ganz lange Grün, oben und unten nur ganz kurz. <b>Tippe auf die Ampel</b> und stelle mit <b>+</b> und <b>−</b> ein, wie lange jede Richtung Grün hat. Die Ampel schaltet dann von ganz allein, wie in echt.' },
+  { takt:true, name:'Die Hauptstraße', h:[.5], v:[.5], goal:40, rate:4.4, mix:{car:4, bike:1}, dirW:{E:2.6,W:2.6,S:.6,N:.6}, prog:{gH:4, gV:12}, icons:'🚗 🚲 ⏱️',
+    intro:'Auf der Hauptstraße links-rechts fahren viel mehr Autos als oben-unten. Gib der <b>Hauptstraße mehr Grün</b> und der Nebenstraße weniger. Mit <b>⏩</b> oben rechts geht alles schneller, dann siehst du sofort, ob es klappt.' },
+  { takt:true, name:'Zwei Ampeln, ein Plan', h:[.5], v:[.33,.67], goal:55, rate:4.8, mix:{car:5, bike:1, bus:1}, dirW:{E:2.2,W:2.2,S:.8,N:.8}, prog:{gH:4, gV:10}, icons:'🚗 🚌 ⏱️',
+    intro:'Zwei Ampeln an der Hauptstraße, beide falsch eingestellt. Stelle die erste gut ein und drücke dann <b>„Gleiche Zeiten für alle Ampeln“</b>.' },
+  { takt:true, name:'Grüne Welle', h:[.5], v:[.2,.5,.8], goal:50, rate:5.2, mix:{car:1}, dirW:{E:3,W:.25,S:.45,N:.45}, prog:{gH:9, gV:4}, wave:'E', offsets:true, icons:'🚗 🌊',
+    intro:'Fast alle Autos fahren von links nach rechts. Baue eine <b>grüne Welle</b>: Die Autos sollen an keiner Ampel anhalten müssen! Stelle bei Ampel 2 und 3 ein, <b>wie viel später</b> sie grün werden. Tipp: Ein Auto braucht ungefähr 3 bis 4 Sekunden von einer Ampel zur nächsten.' },
+  { takt:true, name:'Feierabend!', h:[.33,.67], v:[.33,.67], goal:95, rate:6.5, mix:{car:6, bike:1, bus:1}, dirW:{E:2.4,W:2.4,S:.6,N:.6}, prog:{gH:14, gV:3},
+    phases:[{t:32, dirW:{E:.5,W:.5,S:2.8,N:2.8}}], icons:'🚗 🚌 🕔',
+    intro:'Am Morgen fahren alle von links und rechts in die Stadt. Aber Achtung: Später kommt der <b>Feierabend-Verkehr</b> aus einer anderen Richtung. Dann musst du die Ampeln schnell neu einstellen!' },
+  { takt:true, name:'Stadt-Planer', h:[.33,.67], v:[.24,.5,.76], goal:110, rate:8, jamMul:.8, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.4}, dirW:{E:2,W:2,S:1,N:1}, prog:{gH:15, gV:15}, offsets:true,
+    events:[{t:25,type:'fire'},{t:60,type:'ducks'},{t:95,type:'fire'}], icons:'🚗 🚌 🚒 🦆 ⏱️',
+    intro:'Die ganze Stadt gehört dir: <b>sechs Ampeln</b>, die alle von selbst schalten. Finde die besten Zeiten. Du kannst auch grüne Wellen bauen!' },
+];
+
 /* =========================================================
    Speicher (nur im Browser, darf fehlen)
    ========================================================= */
 const SAVE_KEY = 'ampelhelden.v1';
-let save = {stars:{}, best:0};
+let save = {stars:{}, takt:{}, best:0};
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.stars) save = Object.assign(save, s); } catch(e) {}
+save.takt = save.takt || {};
 function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e) {} }
 
 /* =========================================================
@@ -415,13 +491,16 @@ function chooseWorld(){
   return {W:S, H:Math.round(Math.min(1500, Math.max(S, S/asp))), portrait:true};
 }
 
+function refOf(x){ return typeof x==='number' ? {set:'m', i:x} : x==='endless' ? {set:'e', i:0} : x; }
+function levelOf(ref){ return ref.set==='t' ? TAKT_LEVELS[ref.i] : ref.set==='e' ? ENDLESS : LEVELS[ref.i]; }
 function startLevel(index){
-  const L = index === 'endless' ? ENDLESS : LEVELS[index];
+  const ref = refOf(index), L = levelOf(ref);
+  let flip = false;
   const world = chooseWorld();
   let hF = L.h.slice(), vF = L.v.slice();
-  if (world.portrait && hF.length < vF.length) { const t = hF; hF = vF; vF = t; }
+  if (world.portrait && hF.length < vF.length) { const t = hF; hF = vF; vF = t; flip = true; }
   G = {
-    index, L, W:world.W, H:world.H,
+    index:ref, ref, L, takt:!!L.takt, flip, speed:1, W:world.W, H:world.H,
     hR: hF.map(f=>Math.round(f*world.H)), vR: vF.map(f=>Math.round(f*world.W)),
     ints:[], entries:[], veh:[], fx:[], clouds:[],
     t:0, passed:0, goal:L.goal, hearts:3, crashes:0, jam:0, maxJam:0,
@@ -429,13 +508,25 @@ function startLevel(index){
     seen:new Set(['car']), hintDone:!L.hint, firstSwitchT:0,
     sirenT:0, sirenHi:false, honkCD:0, waveT:L.waves?18:Infinity, waveDir:null, nextId:1,
     shake:0, events:(L.events||[]).map(e=>Object.assign({done:false},e)), rateMul:1,
-    seed: (typeof index==='number'? index+1 : 99) * 7919,
+    seed: ((ref.set==='t' ? 50 : ref.set==='e' ? 99 : 0) + ref.i + 1) * 7919,
   };
   // Kreuzungen
   for (let i=0;i<G.hR.length;i++){ G.ints[i]=[]; for (let j=0;j<G.vR.length;j++){
     G.ints[i][j] = {i, j, key:i+','+j, x:G.vR[j], y:G.hR[i], g: Math.random()<.5?'h':'v', yellowT:0, redT:0, pulse:0, n:i*G.vR.length+j+1};
   }}
   if (L.hint) G.ints[0][0].g = 'v';
+  // Verkehrsmenge je Richtung (im Hochformat gedreht) und Ampelprogramme
+  const tr = d => flip ? ({E:'S',S:'E',W:'N',N:'W'})[d] : d;
+  const trW = w => { const o = {}; for (const k in w) o[tr(k)] = w[k]; return o; };
+  G.dirW = trW(L.dirW || {E:1,W:1,S:1,N:1});
+  G.phases = (L.phases||[]).map(ph => ({t:ph.t, dirW:trW(ph.dirW), done:false}));
+  G.greenWave = L.wave ? tr(L.wave) : null; G.waveGood = 0; G.waveTotal = 0;
+  const P0 = L.prog || {gH:6, gV:6};
+  for (const I of G.ints.flat()){
+    I.prog = {gH: flip ? P0.gV : P0.gH, gV: flip ? P0.gH : P0.gV};
+    I.seg = 0; I.segT = 0; I.segDur = 1; I.left = 0; I.blockT = 0; I.occ = {h:false, v:false};
+    if (G.takt) stepProgram(I, 0);
+  }
   // Zufahrten
   const mkEntry = (axis, road, dir) => ({axis, road, dir, timer: 0.5 + Math.random()*2.5, pending:0, queue:[],
     compass: axis==='h' ? (dir>0?'E':'W') : (dir>0?'S':'N')});
@@ -467,6 +558,25 @@ function lightFor(I, axis){
   if (axis === I.g) return I.yellowT > 0 ? 'yellow' : 'green';
   return 'red';
 }
+/* Festzeitsteuerung: Grün ↔, Gelb, Rot-Rot, Grün ↕, Gelb, Rot-Rot, dann von vorn */
+function segs(I){ return [I.prog.gH, YELLOW, ALLRED, I.prog.gV, YELLOW, ALLRED]; }
+function cycleLen(P){ return P.gH + P.gV + 2*(YELLOW+ALLRED); }
+function stepProgram(I, dt){
+  const d = segs(I); I.segT += dt;
+  let guard = 0;
+  while (I.segT >= d[I.seg] && guard++ < 24){ I.segT -= d[I.seg]; I.seg = (I.seg+1) % 6; }
+  while (I.segT < 0 && guard++ < 24){ I.seg = (I.seg+5) % 6; I.segT += d[I.seg]; }
+  const rem = d[I.seg] - I.segT;
+  I.g = (I.seg===0 || I.seg===1 || I.seg===5) ? 'h' : 'v';
+  I.yellowT = (I.seg===1 || I.seg===4) ? rem : 0;
+  I.redT = Math.max((I.seg===2 || I.seg===5) ? rem : 0, I.blockT);
+  I.left = (I.seg===0 || I.seg===3) ? rem : 0; I.segDur = d[I.seg];
+}
+function phaseTime(I){ const d = segs(I); let s = 0; for (let k=0;k<I.seg;k++) s += d[k]; return s + I.segT; }
+function relOffset(I){ const A = G.ints[0][0], c = cycleLen(I.prog); return (((phaseTime(A) - phaseTime(I)) % c) + c) % c; }
+function compassOf(v){ return v.axis==='h' ? (v.dir>0?'E':'W') : (v.dir>0?'S':'N'); }
+function wavePct(){ return G.waveTotal ? Math.round(100*G.waveGood/G.waveTotal) : 0; }
+
 function switchLight(I){
   if (!G || G.over || G.paused) return;
   if (I.yellowT > 0 || I.redT > 0) return;
@@ -486,7 +596,7 @@ function makeVehicle(type, entry){
     p, lat:laneLat(entry.axis, entry.road, entry.dir), v:T.vmax*.7,
     len, w:T.w, vmax:T.vmax*(type==='car'? .9+Math.random()*.2 : 1), acc:T.acc, dec:T.dec,
     color: type==='car' ? CAR_COLORS[Math.floor(Math.random()*CAR_COLORS.length)] : null,
-    slow:!!T.slow, hold:0, wait:0, angry:false, go:null, crashed:false, crashT:0, spin:0, emote:null, emoteT:0, honkT:2+Math.random()*3,
+    slow:!!T.slow, hold:0, stops:0, moving:true, wait:0, angry:false, go:null, crashed:false, crashT:0, spin:0, emote:null, emoteT:0, honkT:2+Math.random()*3,
     phase:Math.random()*10, blink:Math.random()*4,
   };
 }
@@ -512,7 +622,7 @@ function trySpawn(entry, type){
   G.veh.push(v);
   if (!G.seen.has(type)){
     G.seen.add(type);
-    if (TYPE_INFO[type].hint) toast(TYPE_INFO[type].icon+' '+TYPE_INFO[type].hint, 4.5);
+    if (TYPE_INFO[type].hint && !G.takt) toast(TYPE_INFO[type].icon+' '+TYPE_INFO[type].hint, 4.5);
   }
   if (type==='ice') Snd.ice();
   if (type==='ducks') Snd.quack();
@@ -532,15 +642,17 @@ function update(dt){
 
   // Ampeln
   for (const row of G.ints) for (const I of row){
-    if (I.yellowT > 0){ I.yellowT -= dt; if (I.yellowT <= 0){ I.yellowT = 0; I.redT = ALLRED; I.g = I.g==='h'?'v':'h'; } }
+    if (G.takt){ I.blockT = Math.max(0, I.blockT - dt); stepProgram(I, dt); }
+    else if (I.yellowT > 0){ I.yellowT -= dt; if (I.yellowT <= 0){ I.yellowT = 0; I.redT = ALLRED; I.g = I.g==='h'?'v':'h'; } }
     else if (I.redT > 0){ I.redT = Math.max(0, I.redT - dt); }
     I.pulse = Math.max(0, I.pulse - dt*2);
-    I.warn = false;
+    I.warn = false; I.occ.h = I.occ.v = false;
   }
-  for (const v of G.veh){ if (!v.slow || v.crashed) continue;
+  for (const v of G.veh){
     for (const I of crossings(v.axis, v.road).map(o=>o.I)){
       const c = v.axis==='h' ? I.x : I.y, rel = (v.p*v.dir - c)*v.dir; // <0 vor der Kreuzung
-      if (rel + v.len/2 > -STOP + 3 && rel - v.len/2 < R + 4 && (v.v > 3 || rel + v.len/2 > -R)) I.warn = true;
+      if (rel + v.len/2 > -STOP + 2 && rel - v.len/2 < R) I.occ[v.axis] = true;
+      if (v.slow && !v.crashed && rel + v.len/2 > -STOP + 3 && rel - v.len/2 < R + 4 && (v.v > 3 || rel + v.len/2 > -R)) I.warn = true;
     }}
 
   // Wellen: plötzlich viel Verkehr von einer Seite
@@ -558,11 +670,17 @@ function update(dt){
       e.done = true;
       const en = G.entries[Math.floor(Math.random()*G.entries.length)];
       en.queue.push(e.type);
-      const txt = e.type==='fire' ? '🚒 Tatü-tata! Die Feuerwehr kommt <b>'+DIRNAME[en.compass]+'</b>! Gib ihr Grün!'
+      const txt = e.type==='fire' ? '🚒 Tatü-tata! Die Feuerwehr kommt <b>'+DIRNAME[en.compass]+'</b>!' + (G.takt ? '' : ' Gib ihr Grün!')
                                   : '🦆 Quak! Enten kommen <b>'+DIRNAME[en.compass]+'</b>. Ganz langsam!';
       G.seen.add(e.type);
       toast(txt, 4.5);
     }
+  }
+  // Takt: Verkehr ändert sich (Feierabend)
+  for (const ph of G.phases) if (!ph.done && G.t >= ph.t){
+    ph.done = true; G.dirW = ph.dirW;
+    const vert = (ph.dirW.S||0) + (ph.dirW.N||0) > (ph.dirW.E||0) + (ph.dirW.W||0);
+    toast('🕔 Feierabend! Jetzt kommen viele Autos <b>' + (vert ? 'von oben und unten' : 'von links und rechts') + '</b>. Stelle die Ampeln neu ein!', 5);
   }
   // Endlos: zufällige Ereignisse
   if (G.L.endless && Math.random() < dt/35){
@@ -575,7 +693,7 @@ function update(dt){
   for (const en of G.entries){
     if (en.queue.length){ if (trySpawn(en, en.queue[0])) en.queue.shift(); continue; }
     if (en.pending > 0){ if (trySpawn(en, pickWeighted(G.L.mix))) en.pending--; }
-    const w = G.waveDir ? (en.compass===G.waveDir ? 2.6 : .75) : 1;
+    const w = (G.waveDir ? (en.compass===G.waveDir ? 2.6 : .75) : 1) * (G.dirW[en.compass] ?? 1);
     en.timer -= dt * w * G.rateMul;
     if (en.timer <= 0){
       en.timer = G.L.rate * (.55 + Math.random()*.9);
@@ -588,7 +706,7 @@ function update(dt){
   for (const v of G.veh){ const k = laneKey(v); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(v); }
   for (const arr of lanes.values()){
     arr.sort((a,b)=>b.p-a.p);
-    for (let k=0;k<arr.length;k++) moveVehicle(arr[k], arr[k-1] || null, dt);
+    for (let k=0;k<arr.length;k++){ arr[k].leader = arr[k-1] || null; moveVehicle(arr[k], arr[k].leader, dt); }
   }
 
   // Unfälle
@@ -604,6 +722,7 @@ function update(dt){
     const v = vs[k];
     if (v.crashed){ v.crashT += dt; if (v.crashT > 2.2) vs.splice(k,1); continue; }
     if (v.p > (v.dir>0 ? axisLen(v.axis) : 0) + v.len/2 + 4){
+      if (G.greenWave && v.type!=='ducks' && compassOf(v)===G.greenWave){ G.waveTotal++; if (v.stops===0) G.waveGood++; }
       vs.splice(k,1); G.passed++; Snd.ding(); continue;
     }
     if (v.angry){ angryLoad += v.type==='fire' ? 3 : 1.4; }
@@ -646,6 +765,24 @@ function update(dt){
   updateHUD();
 }
 
+/* Hinter der Kreuzung muss Platz sein, sonst bleibt man mitten drin stehen */
+function noRoom(v, leader, next){
+  const exit = next.cp + R, need = v.len + MIN_GAP + 4;
+  // nächste Ampel dahinter: ist sie nicht grün, ist ihre Haltelinie wie eine Wand
+  let wall = Infinity;
+  for (const o of crossings(v.axis, v.road)){
+    const cp = o.c * v.dir;
+    if (cp > next.cp + 1 && cp - STOP < wall && lightFor(o.I, v.axis) !== 'green') wall = cp - STOP;
+  }
+  let used = 0, L = leader, n = 0;
+  while (L && n++ < 14){
+    const lr = L.p - L.len/2;
+    if (lr > Math.min(wall, exit + 320)) break;
+    if (L.v < 15 || L.crashed) return lr - exit - used < need;   // stehende Schlange gefunden
+    used += L.len + MIN_GAP; L = L.leader;
+  }
+  return wall - exit - used < need;
+}
 function moveVehicle(v, leader, dt){
   if (v.crashed){ v.v = 0; return; }
   const front = v.p + v.len/2;
@@ -667,14 +804,13 @@ function moveVehicle(v, leader, dt){
       if (v.go !== next.I.key){
         const brake = v.v*v.v/(2*v.dec);
         // Langsame halten immer, Schnelle nur, wenn sie noch bremsen können
-        if (v.slow || v.v < 60 || dist > brake + 3) stop = true; else v.go = next.I.key;
+        if (v.slow || v.v < 60 || dist > brake + 3 || noRoom(v, leader, next)) stop = true; else v.go = next.I.key;
       }
     } else {
+      // Takt: erst losfahren, wenn die Kreuzung frei ist
+      if (G.takt && dist < 30 && next.I.occ[v.axis==='h' ? 'v' : 'h']) stop = true;
       // nicht in die Kreuzung fahren, wenn dahinter kein Platz ist
-      if (leader && leader.v < 30){
-        const lr = leader.p - leader.len/2;
-        if (lr < next.cp + R + v.len + MIN_GAP + 4 && lr > next.sp) stop = true;
-      }
+      if (noRoom(v, leader, next)) stop = true;
     }
     if (stop){ gap = Math.min(gap, dist); if (v.v < 3 && dist < 6) v.hold = .5; }
   }
@@ -685,9 +821,10 @@ function moveVehicle(v, leader, dt){
   const target = Math.min(v.vmax, safe);
   v.v = v.v < target ? Math.min(target, v.v + v.acc*dt) : target;
   v.p += v.v*dt;
+  if (v.v < 3 && v.moving){ v.stops++; v.moving = false; } else if (v.v > 20) v.moving = true;
 
   if (v.v < 8) v.wait += dt; else v.wait = Math.max(0, v.wait - dt*3);
-  v.angry = v.wait > (v.type==='fire' ? 3 : ANGRY);
+  v.angry = v.wait > (v.type==='fire' ? 3 : G.takt ? 13 : ANGRY);
   v.phase += dt * (v.type==='ducks' ? 9 : 4) * (v.v > 2 ? 1 : .2);
   v.blink -= dt; if (v.blink < -.15) v.blink = 2 + Math.random()*4;
 }
@@ -700,7 +837,7 @@ function crash(A, B){
   // Kreuzung kurz komplett rot, bis aufgeräumt ist
   let best=null, bd=1e9;
   for (const row of G.ints) for (const I of row){ const d = Math.hypot(I.x-x, I.y-y); if (d<bd){bd=d; best=I;} }
-  if (best){ best.yellowT = 0; best.redT = Math.max(best.redT, 2.6); }
+  if (best){ best.yellowT = 0; best.redT = Math.max(best.redT, 2.6); best.blockT = 2.6; }
   const ducks = A.type==='ducks' || B.type==='ducks';
   for (let k=0;k<10;k++){ const a = Math.random()*Math.PI*2, s = 40+Math.random()*90;
     G.fx.push({k:ducks?'feather':'puff', x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:.9+Math.random()*.5, max:1.4, r:10+Math.random()*12, rot:Math.random()*6}); }
@@ -956,7 +1093,15 @@ function drawLights(I){
     ctx.lineTo(6,7); ctx.lineTo(6,3); ctx.lineTo(-6,3); ctx.lineTo(-6,7); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
-  if (I.warn){
+  if (G.takt && I.left > 0){
+    ctx.strokeStyle = '#1fae5b'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(I.x, I.y, r + 7, -Math.PI/2, -Math.PI/2 + Math.PI*2*(I.left/I.segDur)); ctx.stroke();
+  }
+  if (I === taktSel){
+    ctx.save(); ctx.setLineDash([10,8]); ctx.lineDashOffset = -G.t*30; ctx.strokeStyle = '#3b8fe0'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(I.x, I.y, R + 30, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  if (I.warn && !G.takt){
     const s = 1 + Math.sin(G.t*10)*.1;
     ctx.save(); ctx.translate(I.x - r + 2, I.y - r + 2); ctx.scale(s,s);
     ctx.fillStyle='#ff9f43'; ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(11,8); ctx.lineTo(-11,8); ctx.closePath(); ctx.fill();
@@ -1126,7 +1271,7 @@ let lastHud = '';
 function updateHUD(force){
   if (!G) return;
   const prog = G.L.endless ? '' : Math.min(1, G.passed/G.goal);
-  const key = [G.passed, G.hearts, Math.round(G.jam)].join('|');
+  const key = [G.passed, G.hearts, Math.round(G.jam), G.waveTotal, G.speed].join('|');
   if (!force && key === lastHud) return; lastHud = key;
   $('hudName').textContent = G.L.name;
   $('progTxt').textContent = G.L.endless ? G.passed + ' · Rekord ' + Math.max(save.best, 0) : G.passed + '/' + G.goal;
@@ -1135,24 +1280,33 @@ function updateHUD(force){
   $('jamBar').firstElementChild.style.width = G.jam + '%';
   $('jamFace').textContent = G.jam < 30 ? '🙂' : G.jam < 60 ? '😐' : G.jam < 85 ? '😠' : '🤯';
   $('hudJam').classList.toggle('danger', G.jam >= 75);
+  $('wavePill').hidden = !G.greenWave; $('waveTxt').textContent = wavePct() + ' %';
+  $('btnSpeed').hidden = !G.takt; $('btnSpeed').textContent = G.speed + '×';
 }
 
 const screens = ['title','levels','intro','pause','result'];
-function show(id){ for (const s of screens) $(s).hidden = s !== id; $('hud').hidden = !(G && G.running); }
+function show(id){ for (const s of screens) $(s).hidden = s !== id; $('hud').hidden = !(G && G.running); closeTakt(); }
 
-function levelIcons(L){ return Object.keys(L.mix).concat((L.events||[]).map(e=>e.type)).filter((v,i,a)=>a.indexOf(v)===i).map(k=>TYPE_INFO[k].icon).join(' '); }
-function unlocked(i){ return i === 0 || (save.stars[i-1]||0) > 0; }
+function levelIcons(L){ return L.icons || Object.keys(L.mix).concat((L.events||[]).map(e=>e.type)).filter((v,i,a)=>a.indexOf(v)===i).map(k=>TYPE_INFO[k].icon).join(' '); }
+let mode = 'm';
+function starTable(set){ return set==='t' ? save.takt : save.stars; }
+function unlocked(set, i){ return i === 0 || (starTable(set)[i-1]||0) > 0; }
 function buildLevels(){
+  $('tabM').setAttribute('aria-pressed', String(mode==='m')); $('tabT').setAttribute('aria-pressed', String(mode==='t'));
+  $('modeHint').innerHTML = mode==='m' ? 'Du schaltest jede Ampel selbst um, mit einem Tipp auf die Kreuzung.'
+    : 'Die Ampeln schalten <b>von allein im Takt</b>, wie in echt. Du stellst ein, wie lange jede Richtung Grün hat.';
   const g = $('lvlGrid'); g.innerHTML = '';
-  LEVELS.forEach((L, i) => {
-    const b = document.createElement('button'); b.className = 'lvl'; b.disabled = !unlocked(i);
-    const st = save.stars[i] || 0;
+  const list = mode==='t' ? TAKT_LEVELS : LEVELS, tbl = starTable(mode);
+  list.forEach((L, i) => {
+    const b = document.createElement('button'); b.className = 'lvl' + (mode==='t' ? ' takt' : ''); b.disabled = !unlocked(mode, i);
+    const st = tbl[i] || 0;
     b.innerHTML = `<span class="sign">${b.disabled ? '🔒' : i+1}</span><span class="nm">${L.name}</span><span class="ic">${levelIcons(L)}</span>
       <span class="st">${[0,1,2].map(k=>`<span class="${k<st?'':'off'}">★</span>`).join('')}</span>`;
-    b.setAttribute('aria-label', `Aufgabe ${i+1}: ${L.name}` + (b.disabled ? ' (noch gesperrt)' : `, ${st} Sterne`));
-    b.onclick = () => openIntro(i);
+    b.setAttribute('aria-label', `${mode==='t'?'Takt-Aufgabe':'Aufgabe'} ${i+1}: ${L.name}` + (b.disabled ? ' (noch gesperrt)' : `, ${st} Sterne`));
+    b.onclick = () => openIntro({set:mode, i});
     g.appendChild(b);
   });
+  if (mode !== 'm') return;
   const done = LEVELS.every((_,i)=> (save.stars[i]||0) > 0) || (save.stars[3]||0) > 0;
   const e = document.createElement('button'); e.className = 'lvl endless'; e.disabled = !done;
   e.innerHTML = `<span class="sign">${done ? '∞' : '🔒'}</span><span class="nm">${ENDLESS.name}</span><span class="ic">🚗 🚌 🚒 🦆</span><span class="st" style="font-size:16px;letter-spacing:0;color:var(--ink)">${done ? 'Rekord: '+(save.best||0) : 'ab Aufgabe 4'}</span>`;
@@ -1162,20 +1316,26 @@ function buildLevels(){
 }
 
 let pendingLevel = 0;
-function openIntro(i){
+function openIntro(x){
   Snd.init();
-  pendingLevel = i;
-  const L = i==='endless' ? ENDLESS : LEVELS[i];
-  $('introTitle').textContent = i==='endless' ? L.name : `Aufgabe ${i+1}: ${L.name}`;
+  const ref = refOf(x); pendingLevel = ref;
+  const L = levelOf(ref), list = ref.set==='t' ? TAKT_LEVELS : LEVELS;
+  $('introTitle').textContent = ref.set==='e' ? L.name : (ref.set==='t' ? 'Takt-Aufgabe ' : 'Aufgabe ') + (ref.i+1) + ': ' + L.name;
   $('introText').innerHTML = L.intro;
-  const prev = typeof i==='number' && i>0 ? LEVELS[i-1] : null;
-  const prevTypes = new Set(prev ? Object.keys(prev.mix).concat((prev.events||[]).map(e=>e.type)) : []);
-  const types = Object.keys(L.mix).concat((L.events||[]).map(e=>e.type)).filter((v,k,a)=>a.indexOf(v)===k);
+  const prev = ref.set!=='e' && ref.i>0 ? list[ref.i-1] : null;
+  const typesOf = Lv => Object.keys(Lv.mix).concat((Lv.events||[]).map(e=>e.type)).filter((v,k,a)=>a.indexOf(v)===k);
+  const prevTypes = new Set(prev ? typesOf(prev) : []);
   const chips = [];
   chips.push(`<span class="chip">🎯 ${L.endless ? 'So viele wie möglich' : L.goal + ' Fahrzeuge durchlassen'}</span>`);
-  chips.push(`<span class="chip">❤️ Keine 3 Unfälle</span>`);
-  chips.push(`<span class="chip">😠 Stau-Meter nicht voll</span>`);
-  for (const t of types) chips.push(`<span class="chip${typeof i==='number' && i>0 && !prevTypes.has(t) ? ' new' : ''}">${TYPE_INFO[t].icon} ${TYPE_INFO[t].name}${typeof i==='number' && i>0 && !prevTypes.has(t) ? ' (neu!)' : ''}</span>`);
+  if (L.takt){
+    chips.push(`<span class="chip">⏱️ Ampeln schalten von selbst</span>`);
+    chips.push(L.wave ? `<span class="chip">🌊 3 Sterne: 55 % ohne Anhalten</span>` : `<span class="chip">⭐ Wenig Stau = mehr Sterne</span>`);
+  } else {
+    chips.push(`<span class="chip">❤️ Keine 3 Unfälle</span>`);
+    chips.push(`<span class="chip">😠 Stau-Meter nicht voll</span>`);
+  }
+  for (const t of typesOf(L)){ const isNew = prev && !prevTypes.has(t);
+    chips.push(`<span class="chip${isNew ? ' new' : ''}">${TYPE_INFO[t].icon} ${TYPE_INFO[t].name}${isNew ? ' (neu!)' : ''}</span>`); }
   $('introGoal').innerHTML = chips.join('');
   G = null;
   show('intro');
@@ -1186,15 +1346,20 @@ function begin(){
   startLevel(pendingLevel);
   show(null);
   fit();
-  toast(G.L.endless ? 'Los geht\'s! Wie weit kommst du?' : '🎯 Lass ' + G.goal + ' Fahrzeuge sicher durch!', 3);
+  toast(G.L.endless ? 'Los geht\'s! Wie weit kommst du?' : G.takt ? '⏱️ Tippe auf eine Ampel, um ihre Grünzeiten einzustellen.' : '🎯 Lass ' + G.goal + ' Fahrzeuge sicher durch!', G.takt ? 4.5 : 3);
 }
 function endLevel(win, reason){
   if (G.over) return;
   G.over = true;
-  const stars = win ? 1 + (G.crashes===0 ? 1 : 0) + (G.maxJam < 55 ? 1 : 0) : 0;
+  let stars = 0;
+  if (win){
+    if (G.greenWave){ const pct = wavePct(); stars = 1 + (pct >= 30 ? 1 : 0) + (pct >= 55 ? 1 : 0); }
+    else if (G.takt) stars = 1 + (G.maxJam < 60 ? 1 : 0) + (G.maxJam < 30 && G.crashes===0 ? 1 : 0);
+    else stars = 1 + (G.crashes===0 ? 1 : 0) + (G.maxJam < 55 ? 1 : 0);
+  }
   G.result = {win, reason, stars};
   if (G.L.endless){ if (G.passed > (save.best||0)) { save.best = G.passed; G.result.record = true; } persist(); }
-  else if (win){ save.stars[G.index] = Math.max(save.stars[G.index]||0, stars); persist(); }
+  else if (win){ const tbl = starTable(G.ref.set); tbl[G.ref.i] = Math.max(tbl[G.ref.i]||0, stars); persist(); }
   setTimeout(showResult, 1100);
 }
 function showResult(){
@@ -1204,13 +1369,20 @@ function showResult(){
   $('resText').innerHTML = L.endless ? `Du hast <b>${G.passed}</b> Fahrzeuge durch die Stadt gelotst.`
     : r.win ? (r.stars===3 ? 'Kein Unfall und kaum Stau. Die ganze Stadt jubelt!' : r.stars===2 ? 'Prima! Für drei Sterne: kein Unfall und das Stau-Meter unter der Hälfte halten.' : 'Geschafft! Versuch es nochmal ohne Unfall und mit weniger Stau.')
     : r.reason==='jam' ? 'Zu viel Stau! Alle hupen. Tipp: Schalte um, wenn auf der roten Seite viele Autos warten.' : 'Dreimal hat es gekracht. Tipp: Warte mit dem Umschalten, bis die Kreuzung frei ist.';
+  if (G.takt){
+    $('resText').innerHTML = r.win
+      ? (G.greenWave ? `<b>${wavePct()} %</b> der Autos ${DIRNAME[G.greenWave]} sind ohne Anhalten durchgefahren.` + (r.stars===3 ? ' Eine echte grüne Welle!' : ' Für drei Sterne braucht es 55 %.')
+        : r.stars===3 ? 'Deine Ampeln laufen perfekt. Kaum jemand musste lange warten!' : 'Geschafft! Für mehr Sterne: Stell die Grünzeiten so ein, dass das Stau-Meter unten bleibt.')
+      : r.reason==='jam' ? 'Zu viel Stau! Tipp: Gib der Richtung mit den meisten Autos mehr Grün.' : $('resText').innerHTML;
+  }
   const sEl = $('resStars'); sEl.hidden = L.endless; const spans = sEl.querySelectorAll('span');
   spans.forEach(s=>s.classList.remove('on'));
   if (!L.endless) for (let k=0;k<r.stars;k++) setTimeout(()=>{ spans[k].classList.add('on'); Snd.star(k); }, 350 + k*350);
-  $('resStats').innerHTML = `<span class="chip">🚗 ${G.passed} durch</span><span class="chip">💥 ${G.crashes} Unfälle</span><span class="chip">😠 Stau max. ${Math.round(G.maxJam)}%</span><span class="chip">⏱️ ${Math.floor(G.t/60)}:${String(Math.floor(G.t%60)).padStart(2,'0')}</span>`;
+  $('resStats').innerHTML = `<span class="chip">🚗 ${G.passed} durch</span><span class="chip">💥 ${G.crashes} Unfälle</span><span class="chip">😠 Stau max. ${Math.round(G.maxJam)}%</span>${G.greenWave ? `<span class="chip">🌊 ${wavePct()} % ohne Anhalten</span>` : ''}<span class="chip">⏱️ ${Math.floor(G.t/60)}:${String(Math.floor(G.t%60)).padStart(2,'0')}</span>`;
   const next = $('btnResNext');
-  const hasNext = typeof G.index==='number' && r.win && G.index < LEVELS.length-1;
-  next.hidden = !hasNext && !(typeof G.index==='number' && r.win && G.index === LEVELS.length-1);
+  const nlist = G.ref.set==='t' ? TAKT_LEVELS : LEVELS;
+  const hasNext = G.ref.set!=='e' && r.win && G.ref.i < nlist.length-1;
+  next.hidden = !(hasNext || (G.ref.set==='m' && r.win));
   next.textContent = hasNext ? 'Weiter' : 'Endlos-Stadt';
   (r.win || L.endless) ? Snd.win() : Snd.lose();
   G.running = false;
@@ -1227,16 +1399,18 @@ C.addEventListener('pointerdown', e => {
   const wx = (e.clientX - offX)/scale, wy = (e.clientY - offY)/scale;
   let best = null, bd = 1e9;
   for (const row of G.ints) for (const I of row){ const d = Math.hypot(I.x-wx, I.y-wy); if (d < bd){ bd = d; best = I; } }
-  if (best && bd < 110) switchLight(best);
+  if (best && bd < 110) (G.takt ? openTakt(best) : switchLight(best));
+  else if (G.takt) closeTakt();
 });
 addEventListener('keydown', e => {
   if (!G || !G.running || G.over) return;
+  if (e.key === 'Escape' && taktSel){ closeTakt(); return; }
   if (e.key === 'Escape' || e.key === 'p'){ togglePause(); return; }
   if (G.paused) return;
   const n = parseInt(e.key, 10);
   const all = G.ints.flat();
-  if (n >= 1 && n <= all.length) switchLight(all[n-1]);
-  else if (e.key === ' ' && all.length === 1){ e.preventDefault(); switchLight(all[0]); }
+  if (n >= 1 && n <= all.length) (G.takt ? openTakt : switchLight)(all[n-1]);
+  else if (e.key === ' ' && all.length === 1 && !G.takt){ e.preventDefault(); switchLight(all[0]); }
 });
 function togglePause(){
   if (!G || !G.running || G.over) return;
@@ -1259,8 +1433,57 @@ $('btnRestart').onclick = () => { const i = G.index; G = null; pendingLevel = i;
 $('btnQuit').onclick = () => { G = null; buildLevels(); show('levels'); };
 $('btnResLevels').onclick = () => { G = null; buildLevels(); show('levels'); };
 $('btnResRetry').onclick = () => { const i = G.index; G = null; pendingLevel = i; begin(); };
-$('btnResNext').onclick = () => { const i = G.index; G = null; openIntro(i < LEVELS.length-1 ? i+1 : 'endless'); };
+$('btnResNext').onclick = () => { const ref = G.ref, list = ref.set==='t' ? TAKT_LEVELS : LEVELS; G = null; openIntro(ref.i < list.length-1 ? {set:ref.set, i:ref.i+1} : 'endless'); };
+$('tabM').onclick = () => { mode = 'm'; buildLevels(); };
+$('tabT').onclick = () => { mode = 't'; buildLevels(); };
+$('btnSpeed').onclick = () => { if (!G) return; G.speed = G.speed===1 ? 2 : G.speed===2 ? 3 : 1; updateHUD(true); };
+$('tkClose').onclick = closeTakt;
+$('tkAll').onclick = () => { if (!taktSel) return; for (const J of G.ints.flat()){ J.prog.gH = taktSel.prog.gH; J.prog.gV = taktSel.prog.gV; J.pulse = 1; }
+  Snd.click(); toast('Alle Ampeln haben jetzt die gleichen Grünzeiten.', 2.5); refreshTakt(); };
+document.querySelectorAll('.stepb').forEach(b => b.onclick = () => adjTakt(b.dataset.k, +b.dataset.d));
 $('btnSound').onclick = () => { Snd.on = !Snd.on; $('btnSound').textContent = Snd.on ? '🔊' : '🔇'; Snd.init(); };
+
+/* =========================================================
+   Takt-Einstellfeld
+   ========================================================= */
+let taktSel = null;
+function openTakt(I){ if (!G || G.over) return; taktSel = I; I.pulse = 1; $('taktPanel').hidden = false; document.body.classList.add('panel-open'); Snd.click(); refreshTakt(); }
+function closeTakt(){ taktSel = null; $('taktPanel').hidden = true; document.body.classList.remove('panel-open'); }
+function fmt(x){ return String(Math.round(x*10)/10).replace('.', ','); }
+function refreshTakt(){
+  const I = taktSel; if (!I || !G) return;
+  $('tkTitle').textContent = 'Ampel ' + I.n;
+  $('tkH').textContent = I.prog.gH + ' s'; $('tkV').textContent = I.prog.gV + ' s';
+  $('tkCycle').textContent = 'Eine Runde dauert ' + fmt(cycleLen(I.prog)) + ' Sekunden.';
+  const first = I === G.ints[0][0], showOff = !!G.L.offsets && G.ints.flat().length > 1;
+  $('tkOffRow').hidden = !showOff || first; $('tkOffNote').hidden = !showOff || !first;
+  $('tkOff').textContent = Math.round(relOffset(I)) + ' s';
+  $('tkAll').hidden = G.ints.flat().length < 2;
+  drawCycle();
+}
+function adjTakt(k, d){
+  const I = taktSel; if (!I || !G) return;
+  if (k === 'off') I.segT -= d;                    // später grün = Programm etwas zurückstellen
+  else I.prog[k] = Math.max(2, Math.min(25, I.prog[k] + d));
+  stepProgram(I, 0); Snd.click(); refreshTakt();
+}
+function drawCycle(){
+  const cv = $('tkBar'), I = taktSel; if (!I || !cv.clientWidth) return;
+  const w = cv.clientWidth, h = 44;
+  if (cv.width !== Math.round(w*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,w,h);
+  const d = segs(I), tot = d.reduce((a,b)=>a+b,0), cols = ['#2ecc71','#ffd23f','#ff6b6b','#2ecc71','#ffd23f','#ff6b6b'];
+  c.save(); rr(c, 0, 6, w, 30, 10); c.clip();
+  let x = 0;
+  for (let k=0;k<6;k++){ const sw = d[k]/tot*w; c.fillStyle = cols[k]; c.fillRect(x, 6, sw+.5, 30);
+    if ((k===0 || k===3) && sw > 34){ c.fillStyle = '#fff'; c.font = '700 15px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText((k===0 ? '↔ ' : '↕ ') + d[k] + ' s', x + sw/2, 22); }
+    x += sw; }
+  c.restore();
+  const px = Math.min(w-2, Math.max(2, phaseTime(I)/tot*w));
+  c.fillStyle = '#233047'; c.fillRect(px-1.5, 2, 3, 38);
+  c.beginPath(); c.moveTo(px-6, 0); c.lineTo(px+6, 0); c.lineTo(px, 7); c.closePath(); c.fill();
+}
 
 /* =========================================================
    Hauptschleife
@@ -1269,7 +1492,9 @@ let last = performance.now();
 function frame(now){
   const dt = Math.min(.05, (now - last)/1000); last = now;
   if (toastTimer > 0){ toastTimer -= dt; if (toastTimer <= 0) $('toast').classList.remove('show'); }
-  update(dt);
+  const sp = (G && G.takt && G.running && !G.paused && !G.over) ? G.speed : 1;
+  for (let k=0;k<sp;k++) update(dt);
+  if (taktSel){ drawCycle(); if (Math.random() < .1) $('tkOff').textContent = Math.round(relOffset(taktSel)) + ' s'; }
   draw();
   requestAnimationFrame(frame);
 }
@@ -1280,7 +1505,7 @@ requestAnimationFrame(frame);
 
 // Test-Schnittstelle (für automatische Tests)
 window.__ampel = {
-  get G(){ return G; }, LEVELS, startLevel(i){ startLevel(i); show(null); fit(); }, update, switchLight, lightFor, STOP, R,
+  get G(){ return G; }, LEVELS, TAKT_LEVELS, stepProgram, cycleLen, relOffset, openTakt, closeTakt, wavePct, startLevel(i){ startLevel(i); show(null); fit(); }, update, switchLight, lightFor, STOP, R,
 };
 })();
 </script>
