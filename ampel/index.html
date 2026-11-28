@@ -58,6 +58,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 #hudJam{width:190px}
 #hudJam.danger{animation:wobble .5s infinite}
 #hearts{letter-spacing:1px;font-size:20px}
+#nextPill{background:#fff0b3;animation:wobble 1s infinite}
 .num{font-variant-numeric:tabular-nums}
 @keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
 
@@ -172,6 +173,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
   <button class="iconbtn" id="btnPause" aria-label="Pause">⏸</button>
   <div class="pill" id="hudName">Level</div>
   <div class="pill" id="hudProg"><span aria-hidden="true">🚗</span><div class="bar" id="progBar"><i></i></div><span class="num" id="progTxt">0/0</span></div>
+  <div class="pill" id="nextPill" hidden aria-label="Gleich kommt"><span id="nextTxt"></span></div>
   <div class="pill" id="hearts" aria-label="Leben">❤️❤️❤️</div>
   <div class="pill" id="wavePill" hidden aria-label="Grüne Welle">🌊 <span class="num" id="waveTxt">0 %</span></div>
   <div class="pill" id="hudJam"><span class="lbl">Stau</span><div class="bar" id="jamBar"><i></i></div><span id="jamFace" aria-hidden="true">🙂</span></div>
@@ -284,10 +286,24 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
 /* =========================================================
    Konstanten
    ========================================================= */
-const R = 40;            // halbe Straßenbreite
-const LANE = 20;         // Abstand Fahrspur zur Mittellinie
 const SIDEWALK = 14;
-const STOP = R + 32;     // Haltelinie (Abstand zur Kreuzungsmitte)
+const HW1 = 44, HW2 = 66;                 // halbe Breite: Nebenstraße (1 Spur je Richtung) / Hauptstraße (2 Spuren)
+const LANE_OFF = {1:[22], 2:[50, 20]};    // Abstand der Spuren zur Mitte, Spur 0 = rechte Spur
+const STOP_GAP = 32;                      // Haltelinie so weit vor dem Kreuzungsrand
+const R = HW1, STOP = HW1 + STOP_GAP;     // Standardmaße für Hinweise
+const LEAD = 12;                          // so viele Sekunden vorher wird ein Ereignis angekündigt
+const SPOT_INFO = {
+  stadium:{name:'Stadion', icon:'⚽', w:180, h:118, flagIn:'⚽', flagOut:'⚽', col:'#2ecc71',
+    txtIn:'Gleich beginnt das Fußballspiel! Viele Fans fahren zum Stadion', txtOut:'Gleich ist das Fußballspiel aus! Viele Fans fahren aus dem Stadion'},
+  factory:{name:'Fabrik', icon:'🏭', w:150, h:96, flagIn:'💼', flagOut:'🏠', col:'#4d7cfe',
+    txtIn:'Gleich beginnt die Arbeit in der Fabrik! Viele fahren zur Arbeit', txtOut:'Gleich ist Feierabend in der Fabrik! Viele fahren nach Hause'},
+  fest:{name:'Festplatz', icon:'🎡', w:160, h:108, flagIn:'⭐', flagOut:'⭐', col:'#f15bb5',
+    txtIn:'Gleich beginnt das Stadtfest! Viele fahren zum Festplatz', txtOut:'Das Stadtfest ist zu Ende! Viele fahren vom Festplatz nach Hause'},
+};
+const FLAG_COL = {'⚽':'#2ecc71','💼':'#4d7cfe','🏠':'#ff9f43','⭐':'#f15bb5'};
+const GO_NAME = {E:'nach rechts', W:'nach links', S:'nach unten', N:'nach oben'};
+const MAIN_NAMES = ['Hauptstraße','Sonnenallee','Lindenallee','Ringstraße'];
+const SIDE_NAMES = ['Bahnhofstraße','Schulweg','Mühlenweg','Gartenstraße','Rosenweg','Kirchgasse','Bäckerstraße','Am Teich','Birkenweg','Postweg'];
 const MIN_GAP = 9;
 const YELLOW = 1.1, ALLRED = 0.6;
 const ANGRY = 9;         // Sekunden warten, dann wird man sauer
@@ -315,30 +331,37 @@ const DIRNAME = {E:'von links', W:'von rechts', S:'von oben', N:'von unten'};
 
 /* Aufgaben (Level). h/v = Lage der Straßen als Anteil der Spielfeldgröße. */
 const LEVELS = [
-  { name:'Die erste Ampel', h:[.5], v:[.5], goal:25, rate:5, mix:{car:1}, hint:true, jamMul:.8,
+  { name:'Die erste Ampel', h:[{p:.52,lanes:2}], v:[.44], goal:25, rate:5, mix:{car:1}, hint:true, jamMul:.8,
     intro:'Hallo, ich bin <b>Ampelino</b>! Hier ist eine Kreuzung. <b>Tippe auf die Kreuzung</b>, dann schaltet die Ampel um. Gib den wartenden Autos Grün, damit kein Stau entsteht.' },
-  { name:'Klingeling!', h:[.5], v:[.5], goal:35, rate:4.5, mix:{car:3, bike:1.2}, jamMul:.9,
+  { name:'Klingeling!', h:[.5], v:[.42], goal:35, rate:4.5, mix:{car:3, bike:1.2}, jamMul:.9,
     intro:'Heute sind auch <b>Fahrräder</b> unterwegs. Die sind langsam! Schalte erst um, wenn die Kreuzung frei ist, sonst macht es <b>BUMS</b>.' },
-  { name:'Zwei Kreuzungen', h:[.5], v:[.32,.68], goal:55, rate:5, mix:{car:5, bike:1, bus:1},
-    intro:'Jetzt hast du <b>zwei Ampeln</b> auf einmal. Und der <b>Schulbus</b> fährt mit. Er ist lang, lass ihm genug Zeit.' },
-  { name:'Entenalarm', h:[.5], v:[.32,.68], goal:60, rate:5, mix:{car:5, bike:1, tractor:.8},
+  { name:'Zwei Kreuzungen', h:[{p:.5,lanes:2}], v:[.26,.66], goal:55, rate:5, mix:{car:5, bike:1, bus:1},
+    intro:'Jetzt hast du <b>zwei Ampeln</b> auf einmal, an der breiten Hauptstraße. Und der <b>Schulbus</b> fährt mit. Er ist lang, lass ihm genug Zeit.' },
+  { name:'Entenalarm', h:[.56], v:[.3,{p:.7,lanes:2}], goal:60, rate:5, mix:{car:5, bike:1, tractor:.8},
     events:[{t:10,type:'ducks'},{t:42,type:'ducks'},{t:75,type:'ducks'},{t:110,type:'ducks'}],
     intro:'Eine <b>Entenfamilie</b> will heute über die Straße. Enten watscheln gaaanz langsam. Lass sie in Ruhe rüber. Auch ein <b>Traktor</b> ist unterwegs.' },
-  { name:'Tatü-Tata!', h:[.34,.66], v:[.5], goal:65, rate:5, mix:{car:5, bike:1, ice:.8},
+  { name:'Tatü-Tata!', h:[.3,{p:.68,lanes:2}], v:[.46], goal:65, rate:5, mix:{car:5, bike:1, ice:.8},
     events:[{t:12,type:'fire'},{t:45,type:'fire'},{t:80,type:'fire'},{t:115,type:'fire'}],
     intro:'Heute kommt die <b>Feuerwehr</b>! Wenn du die Sirene hörst, gib dem Feuerwehrauto schnell Grün. Und der <b>Eiswagen</b> fährt auch herum.' },
-  { name:'Großstadt', h:[.33,.67], v:[.33,.67], goal:80, rate:7.2, jamMul:.8, mix:{car:6, bike:1.2, bus:1, ice:.5}, waves:true,
-    events:[{t:30,type:'fire'},{t:70,type:'ducks'}],
-    intro:'Willkommen in der Großstadt: <b>vier Kreuzungen</b>! Ich sage dir Bescheid, wenn plötzlich viele Autos von einer Seite kommen.' },
-  { name:'Feierabend', h:[.33,.67], v:[.24,.5,.76], goal:100, rate:8.2, jamMul:.75, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.4}, waves:true,
-    events:[{t:20,type:'fire'},{t:55,type:'ducks'},{t:90,type:'fire'},{t:120,type:'ducks'}],
-    intro:'Es ist Feierabend und alle wollen nach Hause. <b>Sechs Kreuzungen</b>, viel Verkehr! Du schaffst das, Ampel-Held!' },
-  { name:'Ampel-Meister', h:[.25,.5,.75], v:[.25,.5,.75], goal:120, rate:9.5, jamMul:.7, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.5}, waves:true,
-    events:[{t:15,type:'ducks'},{t:40,type:'fire'},{t:75,type:'ducks'},{t:100,type:'fire'},{t:140,type:'fire'}],
-    intro:'Die große Prüfung: <b>neun Kreuzungen</b>. Wer das schafft, ist offiziell <b>Ampel-Meister</b>!' },
+  { name:'Fußballtag', h:[.3,{p:.7,lanes:2}], v:[{p:.32,lanes:2},.74], goal:80, rate:7.6, jamMul:.8, mix:{car:6, bike:1.2, bus:1, ice:.5},
+    spots:[{type:'stadium', axis:'h', road:0, side:-1}],
+    specials:[{t:28, spot:0, kind:'in', n:12},{t:75, spot:0, kind:'out', n:16}],
+    events:[{t:50,type:'fire'}],
+    intro:'Heute ist ein <b>Fußballspiel</b> im Stadion! Ich sage dir <b>vorher Bescheid</b>, wann viele Fans kommen und in welche Richtung sie fahren. Oben siehst du einen Countdown. Autos mit ⚽-Fähnchen sind Fans.' },
+  { name:'Feierabend', h:[{p:.36,lanes:2},.76], v:[.2,.48,.8], goal:100, rate:8.6, jamMul:.75, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.4},
+    spots:[{type:'factory', axis:'h', road:1, side:1}],
+    specials:[{t:16, spot:0, kind:'in', n:12},{t:70, spot:0, kind:'out', n:18}],
+    events:[{t:40,type:'fire'},{t:100,type:'ducks'}],
+    intro:'Morgens fahren alle zur <b>Fabrik</b> (💼), abends wieder nach Hause (🏠). Achte auf die Ankündigungen und stell dich rechtzeitig darauf ein!' },
+  { name:'Ampel-Meister', h:[.22,{p:.5,lanes:2},.8], v:[.2,.52,.8], goal:120, rate:9.8, jamMul:.7, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.5},
+    spots:[{type:'stadium', axis:'h', road:0, side:-1},{type:'fest', axis:'h', road:2, side:1}],
+    specials:[{t:22, spot:1, kind:'in', n:12},{t:62, spot:0, kind:'out', n:16},{t:110, spot:1, kind:'out', n:14}],
+    events:[{t:40,type:'ducks'},{t:90,type:'fire'}],
+    intro:'Die große Prüfung: <b>neun Kreuzungen</b>, ein Fußballspiel und ein Stadtfest. Wer das schafft, ist offiziell <b>Ampel-Meister</b>!' },
 ];
-const ENDLESS = { name:'Endlos-Stadt', h:[.33,.67], v:[.24,.5,.76], goal:Infinity, rate:9, jamMul:.8, endless:true,
-  mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.5}, waves:true,
+const ENDLESS = { name:'Endlos-Stadt', h:[.3,{p:.68,lanes:2}], v:[.22,{p:.5,lanes:2},.8], goal:Infinity, rate:9, jamMul:.8, endless:true,
+  mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.5},
+  spots:[{type:'stadium', axis:'h', road:0, side:-1},{type:'fest', axis:'h', road:1, side:1}],
   intro:'Hier hört der Verkehr nie auf, und es wird immer mehr! Wie viele Fahrzeuge schaffst du, bevor es zu viel Stau gibt oder dreimal kracht?' };
 
 /* Takt-Aufgaben: Ampeln schalten von selbst, man stellt die Grünzeiten ein.
@@ -347,17 +370,17 @@ const TAKT_TOTAL = 12;   // Grünzeit beider Richtungen zusammen (Sekunden)
 const TAKT_LEVELS = [
   { takt:true, name:'Falsch eingestellt!', h:[.5], v:[.5], goal:30, rate:3.6, mix:{car:1}, dirW:{E:.7,W:.7,S:1.7,N:1.7}, prog:{gH:10, gV:2}, taktHint:'v', icons:'🚗 ⏱️',
     intro:'Diese Ampel schaltet von ganz allein, wie in echt. Aber sie ist falsch eingestellt: Links-rechts hat ganz lange Grün, oben-unten nur ganz kurz. <b>Tippe auf die Straße</b>, die mehr Grün braucht. Die <b>Ampel-Uhr</b> in der Mitte zeigt dir, wem die Kreuzung wie lange gehört: <b style="color:#2f7fd6">blau ↔</b> und <b style="color:#e07b12">orange ↕</b>.' },
-  { takt:true, name:'Die Hauptstraße', h:[.5], v:[.5], goal:40, rate:4.4, mix:{car:4, bike:1}, dirW:{E:2.6,W:2.6,S:.6,N:.6}, prog:{gH:2, gV:10}, icons:'🚗 🚲 ⏱️',
+  { takt:true, name:'Die Hauptstraße', h:[{p:.5,lanes:2}], v:[.44], goal:40, rate:4.4, mix:{car:4, bike:1}, dirW:{E:2.6,W:2.6,S:.6,N:.6}, prog:{gH:2, gV:10}, icons:'🚗 🚲 ⏱️',
     intro:'Auf der Hauptstraße links-rechts fahren viel mehr Autos als oben-unten. Tippe auf die Hauptstraße, damit sie <b>mehr Grün</b> bekommt. Mit <b>⏩</b> oben rechts geht alles schneller, dann siehst du sofort, ob es klappt.' },
-  { takt:true, name:'Zwei Ampeln, ein Plan', h:[.5], v:[.33,.67], goal:55, rate:5.4, mix:{car:5, bike:1, bus:1}, dirW:{E:2.2,W:2.2,S:.8,N:.8}, prog:{gH:2, gV:10}, icons:'🚗 🚌 ⏱️',
+  { takt:true, name:'Zwei Ampeln, ein Plan', h:[{p:.48,lanes:2}], v:[.28,.68], goal:55, rate:5.4, mix:{car:5, bike:1, bus:1}, dirW:{E:2.2,W:2.2,S:.8,N:.8}, prog:{gH:2, gV:10}, icons:'🚗 🚌 ⏱️',
     intro:'Jetzt sind es zwei Ampeln, und beide sind falsch eingestellt. Jede Kreuzung hat ihre eigene Uhr. Tippe an <b>jeder Kreuzung</b> auf die Straße, die mehr Grün braucht.' },
   { takt:true, name:'Grüne Welle', h:[.5], v:[.2,.5,.8], goal:50, rate:5.2, mix:{car:1}, dirW:{E:3,W:.25,S:.45,N:.45}, prog:{gH:8, gV:4}, wave:'E', waveButtons:true, icons:'🚗 🌊',
     intro:'Fast alle Autos fahren von links nach rechts, aber sie müssen an jeder Ampel anhalten. Am Rand der Straßen gibt es <b>🌊-Knöpfe</b>. Tippst du einen an, werden die Ampeln dieser Straße nacheinander grün, genau dann, wenn die Autos ankommen. Das heißt <b>grüne Welle</b>. Welchen Knopf brauchst du?' },
-  { takt:true, name:'Feierabend!', h:[.33,.67], v:[.33,.67], goal:90, rate:8.5, mix:{car:6, bike:1, bus:1}, dirW:{E:2.4,W:2.4,S:.6,N:.6}, prog:{gH:10, gV:2},
-    phases:[{t:32, dirW:{E:.5,W:.5,S:2.8,N:2.8}}], icons:'🚗 🚌 🕔',
+  { takt:true, name:'Feierabend!', h:[.3,.72], v:[.3,.7], spots:[{type:'factory', axis:'v', road:0, side:-1}], specials:[{t:32, spot:0, kind:'out', n:12}], goal:90, rate:8.5, mix:{car:6, bike:1, bus:1}, dirW:{E:2.4,W:2.4,S:.6,N:.6}, prog:{gH:10, gV:2},
+    phases:[{t:32, dirW:{E:.5,W:.5,S:2.8,N:2.8}}], icons:'🚗 🚌 🏭 🏠',
     intro:'Am Morgen fahren alle von links und rechts in die Stadt. Aber Achtung: Später kommt der <b>Feierabend-Verkehr</b> aus einer anderen Richtung. Dann musst du an allen Kreuzungen umstellen!' },
-  { takt:true, name:'Stadt-Planer', h:[.33,.67], v:[.24,.5,.76], goal:110, rate:9.5, jamMul:.8, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.4}, dirW:{E:2,W:2,S:1,N:1}, prog:{gH:2, gV:10}, waveButtons:true,
-    events:[{t:25,type:'fire'},{t:60,type:'ducks'},{t:95,type:'fire'}], icons:'🚗 🚌 🚒 🦆 🌊',
+  { takt:true, name:'Stadt-Planer', h:[.3,{p:.68,lanes:2}], v:[.22,.5,.8], spots:[{type:'stadium', axis:'h', road:0, side:-1}], specials:[{t:45, spot:0, kind:'out', n:14}], goal:110, rate:9.5, jamMul:.8, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.4}, dirW:{E:2,W:2,S:1,N:1}, prog:{gH:2, gV:10}, waveButtons:true,
+    events:[{t:25,type:'fire'},{t:80,type:'ducks'}], icons:'🚗 🚌 ⚽ 🚒 🌊',
     intro:'Die ganze Stadt gehört dir: <b>sechs Ampeln</b>, die alle von selbst schalten. Verteile das Grün klug und baue eine grüne Welle, wo sie am meisten hilft!' },
 ];
 
@@ -464,11 +487,12 @@ function startLevel(index){
   const ref = refOf(index), L = levelOf(ref);
   let flip = false;
   const world = chooseWorld();
-  let hF = L.h.slice(), vF = L.v.slice();
+  const norm = r => typeof r==='number' ? {p:r} : r;
+  let hF = L.h.map(norm), vF = L.v.map(norm);
   if (world.portrait && hF.length < vF.length) { const t = hF; hF = vF; vF = t; flip = true; }
   G = {
     index:ref, ref, L, takt:!!L.takt, flip, speed:1, W:world.W, H:world.H,
-    hR: hF.map(f=>Math.round(f*world.H)), vR: vF.map(f=>Math.round(f*world.W)),
+    hR: hF.map(f=>Math.round(f.p*world.H)), vR: vF.map(f=>Math.round(f.p*world.W)),
     ints:[], entries:[], veh:[], fx:[], clouds:[],
     t:0, passed:0, goal:L.goal, hearts:3, crashes:0, jam:0, maxJam:0,
     running:true, paused:false, over:false, endT:0, result:null,
@@ -477,9 +501,16 @@ function startLevel(index){
     shake:0, events:(L.events||[]).map(e=>Object.assign({done:false},e)), rateMul:1,
     seed: ((ref.set==='t' ? 50 : ref.set==='e' ? 99 : 0) + ref.i + 1) * 7919,
   };
+  // Straßen: Lage, Spuren, Breite, Name
+  const nr = mulberry32(G.seed+3), mains = MAIN_NAMES.slice(), sides = SIDE_NAMES.slice();
+  const takeName = list => list.splice(Math.floor(nr()*list.length), 1)[0] || 'Weg';
+  const mkRoad = (axis, f, k) => { const lanes = f.lanes===2 ? 2 : 1;
+    return {axis, idx:k, pos: axis==='h' ? G.hR[k] : G.vR[k], lanes, hw: lanes===2 ? HW2 : HW1, name: takeName(lanes===2 ? mains : sides)}; };
+  G.roads = {h: hF.map((f,k)=>mkRoad('h',f,k)), v: vF.map((f,k)=>mkRoad('v',f,k))};
   // Kreuzungen
   for (let i=0;i<G.hR.length;i++){ G.ints[i]=[]; for (let j=0;j<G.vR.length;j++){
-    G.ints[i][j] = {i, j, key:i+','+j, x:G.vR[j], y:G.hR[i], g: Math.random()<.5?'h':'v', yellowT:0, redT:0, pulse:0, n:i*G.vR.length+j+1};
+    G.ints[i][j] = {i, j, key:i+','+j, x:G.vR[j], y:G.hR[i], hwH:G.roads.h[i].hw, hwV:G.roads.v[j].hw,
+      g: Math.random()<.5?'h':'v', yellowT:0, redT:0, pulse:0, n:i*G.vR.length+j+1};
   }}
   if (L.hint) G.ints[0][0].g = 'v';
   // Verkehrsmenge je Richtung (im Hochformat gedreht) und Ampelprogramme
@@ -491,8 +522,8 @@ function startLevel(index){
   G.waveSel = null; G.taktTaps = 0; G.taktHint = L.taktHint ? (flip ? (L.taktHint==='h'?'v':'h') : L.taktHint) : null;
   G.waveBtns = [];
   if (L.waveButtons){
-    G.hR.forEach((Y,i)=>{ if (G.vR.length > 1){ G.waveBtns.push({axis:'h', road:i, dir:1, x:46, y:Y+R+SIDEWALK+22}, {axis:'h', road:i, dir:-1, x:G.W-46, y:Y-R-SIDEWALK-22}); } });
-    G.vR.forEach((X,j)=>{ if (G.hR.length > 1){ G.waveBtns.push({axis:'v', road:j, dir:1, x:X-R-SIDEWALK-22, y:46}, {axis:'v', road:j, dir:-1, x:X+R+SIDEWALK+22, y:G.H-46}); } });
+    G.roads.h.forEach((r,i)=>{ if (G.vR.length > 1){ G.waveBtns.push({axis:'h', road:i, dir:1, x:46, y:r.pos+r.hw+SIDEWALK+22}, {axis:'h', road:i, dir:-1, x:G.W-46, y:r.pos-r.hw-SIDEWALK-22}); } });
+    G.roads.v.forEach((r,j)=>{ if (G.hR.length > 1){ G.waveBtns.push({axis:'v', road:j, dir:1, x:r.pos-r.hw-SIDEWALK-22, y:46}, {axis:'v', road:j, dir:-1, x:r.pos+r.hw+SIDEWALK+22, y:G.H-46}); } });
   }
   const P0 = L.prog || {gH:6, gV:6};
   for (const I of G.ints.flat()){
@@ -505,26 +536,49 @@ function startLevel(index){
     compass: axis==='h' ? (dir>0?'E':'W') : (dir>0?'S':'N')});
   G.hR.forEach((_,i)=>{ G.entries.push(mkEntry('h',i,1), mkEntry('h',i,-1)); });
   G.vR.forEach((_,j)=>{ G.entries.push(mkEntry('v',j,1), mkEntry('v',j,-1)); });
-  // Wolken
-  const rnd = mulberry32(G.seed+5);
-  for (let k=0;k<4;k++) G.clouds.push({x:rnd()*G.W, y:rnd()*G.H, s:.7+rnd()*.8, v:8+rnd()*10});
+  // Orte (Stadion, Fabrik, Festplatz) und angekündigte Ereignisse
+  G.spots = (L.spots||[]).map(sp => placeSpot(flip ? Object.assign({}, sp, {axis: sp.axis==='h'?'v':'h'}) : sp)).filter(Boolean);
+  G.specials = (L.specials||[]).filter(e => G.spots[e.spot]).map(e => Object.assign({announced:false, started:false, left:0, next:0, dur:0}, e));
+  G.nextSpecialT = 30;
+  G.wavePlan = null;
   G.scenery = makeScenery();
   fit();
   updateHUD(true);
 }
 
 /* Kreuzungen, die eine Straße schneidet: Liste {c, I} aufsteigend */
+function boxHalf(I, axis){ return axis==='h' ? I.hwV : I.hwH; }     // halbe Länge der Kreuzung in Fahrtrichtung
+function stopD(I, axis){ return boxHalf(I, axis) + STOP_GAP; }
 function crossings(axis, road){
   const out = [];
-  if (axis==='h') for (let j=0;j<G.vR.length;j++) out.push({c:G.vR[j], I:G.ints[road][j]});
-  else for (let i=0;i<G.hR.length;i++) out.push({c:G.hR[i], I:G.ints[i][road]});
+  if (axis==='h') for (let j=0;j<G.vR.length;j++){ const I = G.ints[road][j]; out.push({c:G.vR[j], I, half:boxHalf(I,'h'), stop:stopD(I,'h')}); }
+  else for (let i=0;i<G.hR.length;i++){ const I = G.ints[i][road]; out.push({c:G.hR[i], I, half:boxHalf(I,'v'), stop:stopD(I,'v')}); }
   return out;
+}
+/* Ort an eine Straße setzen: in den längsten freien Abschnitt, auf die gewünschte Seite */
+function placeSpot(sp){
+  const info = SPOT_INFO[sp.type], r = G.roads[sp.axis][sp.road]; if (!r) return null;
+  const other = sp.axis==='h' ? 'v' : 'h', L = axisLen(sp.axis), Lp = axisLen(other);
+  const cuts = [{a:-1e9, b:0}].concat(G.roads[other].map(o => ({a:o.pos-o.hw-SIDEWALK, b:o.pos+o.hw+SIDEWALK}))).concat([{a:L, b:1e9}]).sort((m,n)=>m.a-n.a);
+  let best = null;
+  for (let k=0;k<cuts.length-1;k++){ const a = cuts[k].b + 10, b = cuts[k+1].a - 10; if (!best || b-a > best.b-best.a) best = {a, b}; }
+  const side = sp.side || 1;
+  const par = G.roads[sp.axis].filter(o => o !== r && Math.sign(o.pos - r.pos) === side);
+  const near = r.pos + side*(r.hw + SIDEWALK + 8);
+  const limit = par.length ? Math.min(...par.map(o => Math.abs((o.pos - side*(o.hw+SIDEWALK+8)) - near))) : (side > 0 ? Lp - near - 6 : near - 6);
+  const along = (best.a + best.b)/2, sAlong = Math.min(info.w, best.b - best.a), depth = Math.min(info.h, limit);
+  if (sAlong < 90 || depth < 60) return null;
+  const perp = near + side*depth/2;
+  const dir = sp.axis==='h' ? side : -side;
+  return {type:sp.type, info, axis:sp.axis, road:sp.road, side, along, perp,
+    x: sp.axis==='h' ? along : perp, y: sp.axis==='h' ? perp : along,
+    w: sp.axis==='h' ? sAlong : depth, h: sp.axis==='h' ? depth : sAlong, dir, p: along*dir};
 }
 function axisLen(axis){ return axis==='h' ? G.W : G.H; }
 function roadPos(axis, road){ return axis==='h' ? G.hR[road] : G.vR[road]; }
-function laneLat(axis, road, dir){
-  const p = roadPos(axis, road);
-  return axis==='h' ? p + dir*LANE : p - dir*LANE;
+function laneLat(axis, road, dir, lane=0){
+  const r = G.roads[axis][road], off = LANE_OFF[r.lanes][Math.min(lane, r.lanes-1)];
+  return axis==='h' ? r.pos + dir*off : r.pos - dir*off;
 }
 function lightFor(I, axis){
   if (I.redT > 0) return 'red';
@@ -547,6 +601,16 @@ function stepProgram(I, dt){
 }
 function phaseTime(I){ const d = segs(I); let s = 0; for (let k=0;k<I.seg;k++) s += d[k]; return s + I.segT; }
 function relOffset(I){ const A = G.ints[0][0], c = cycleLen(I.prog); return (((phaseTime(A) - phaseTime(I)) % c) + c) % c; }
+function compassOfDir(axis, dir){ return axis==='h' ? (dir>0?'E':'W') : (dir>0?'S':'N'); }
+/* Nächstes angekündigtes Ereignis für die Vorschau oben */
+function upcoming(){
+  let best = null;
+  for (const e of G.specials){ const left = e.t - G.t;
+    if (left > -0.01 && left <= LEAD + .01 && (!best || left < best.left)) best = {left, icon: G.spots[e.spot].info.icon, txt: e.kind==='in' ? G.spots[e.spot].info.flagIn : G.spots[e.spot].info.flagOut}; }
+  for (const ph of G.phases){ const left = ph.t - G.t; if (!ph.done && left <= LEAD && (!best || left < best.left)) best = {left, icon:'🕔', txt:'🏠'}; }
+  if (G.wavePlan){ const left = G.wavePlan.at - G.t; if (!best || left < best.left) best = {left, icon:'📣', txt:DIRNAME[G.wavePlan.d]}; }
+  return best;
+}
 function compassOf(v){ return v.axis==='h' ? (v.dir>0?'E':'W') : (v.dir>0?'S':'N'); }
 function wavePct(){ return G.waveTotal ? Math.round(100*G.waveGood/G.waveTotal) : 0; }
 
@@ -561,19 +625,19 @@ function switchLight(I){
 /* =========================================================
    Fahrzeuge
    ========================================================= */
-function makeVehicle(type, entry){
-  const T = TYPES[type], len = T.len;
-  const p = -(entry.dir>0 ? 0 : axisLen(entry.axis)) - len/2 - 2;
+function makeVehicle(type, entry, o={}){
+  const T = TYPES[type], len = T.len, lane = o.lane || 0;
+  const p = o.p !== undefined ? o.p : -(entry.dir>0 ? 0 : axisLen(entry.axis)) - len/2 - 2;
   return {
-    id:G.nextId++, type, axis:entry.axis, road:entry.road, dir:entry.dir,
-    p, lat:laneLat(entry.axis, entry.road, entry.dir), v:T.vmax*.7,
+    id:G.nextId++, type, axis:entry.axis, road:entry.road, dir:entry.dir, lane, flag:o.flag||null, sinkP:o.sinkP,
+    p, lat:laneLat(entry.axis, entry.road, entry.dir, lane), v: o.p !== undefined ? 0 : T.vmax*.7,
     len, w:T.w, vmax:T.vmax*(type==='car'? .9+Math.random()*.2 : 1), acc:T.acc, dec:T.dec,
     color: type==='car' ? CAR_COLORS[Math.floor(Math.random()*CAR_COLORS.length)] : null,
     slow:!!T.slow, hold:0, stops:0, moving:true, wait:0, angry:false, go:null, crashed:false, crashT:0, spin:0, emote:null, emoteT:0, honkT:2+Math.random()*3,
     phase:Math.random()*10, blink:Math.random()*4,
   };
 }
-function laneKey(v){ return v.axis+v.road+(v.dir>0?'+':'-'); }
+function laneKey(v){ return v.axis+v.road+(v.dir>0?'+':'-')+v.lane; }
 function sx(v){ return v.axis==='h' ? v.p*v.dir : v.lat; }
 function sy(v){ return v.axis==='h' ? v.lat : v.p*v.dir; }
 function box(v, shrink=2){
@@ -581,17 +645,23 @@ function box(v, shrink=2){
   return v.axis==='h' ? [s-hl, v.lat-hw, s+hl, v.lat+hw] : [v.lat-hw, s-hl, v.lat+hw, s+hl];
 }
 
-function laneHasRoom(entry, len){
-  const key = entry.axis+entry.road+(entry.dir>0?'+':'-');
-  const p0 = -(entry.dir>0 ? 0 : axisLen(entry.axis)) - len/2 - 2;
+function laneHasRoom(entry, len, lane=0, pAt){
+  const key = entry.axis+entry.road+(entry.dir>0?'+':'-')+lane;
+  const p0 = pAt !== undefined ? pAt : -(entry.dir>0 ? 0 : axisLen(entry.axis)) - len/2 - 2;
   for (const v of G.veh){ if (laneKey(v)!==key) continue;
-    if ((v.p - v.len/2) < p0 + len/2 + MIN_GAP + 6) return false; }
+    if (pAt === undefined){ if ((v.p - v.len/2) < p0 + len/2 + MIN_GAP + 6) return false; }
+    else { const d = v.p - p0; if (Math.abs(d) < (v.len+len)/2 + MIN_GAP + 10) return false; if (d < 0 && d > -170 && v.v > 30) return false; }
+  }
   return true;
 }
 
-function trySpawn(entry, type){
-  if (!laneHasRoom(entry, TYPES[type].len)) return false;
-  const v = makeVehicle(type, entry);
+function trySpawn(entry, type, o={}){
+  const r = G.roads[entry.axis][entry.road], T = TYPES[type];
+  const order = o.lane !== undefined ? [o.lane] : (r.lanes===1 || T.slow || type==='bus') ? [0] : (Math.random()<.5 ? [0,1] : [1,0]);
+  let lane = -1;
+  for (const l of order) if (laneHasRoom(entry, T.len, l, o.p)){ lane = l; break; }
+  if (lane < 0) return false;
+  const v = makeVehicle(type, entry, Object.assign({}, o, {lane}));
   G.veh.push(v);
   if (!G.seen.has(type)){
     G.seen.add(type);
@@ -622,19 +692,43 @@ function update(dt){
     I.warn = false; I.occ.h = I.occ.v = false;
   }
   for (const v of G.veh){
-    for (const I of crossings(v.axis, v.road).map(o=>o.I)){
-      const c = v.axis==='h' ? I.x : I.y, rel = (v.p*v.dir - c)*v.dir; // <0 vor der Kreuzung
-      if (rel + v.len/2 > -STOP + 2 && rel - v.len/2 < R) I.occ[v.axis] = true;
-      if (v.slow && !v.crashed && rel + v.len/2 > -STOP + 3 && rel - v.len/2 < R + 4 && (v.v > 3 || rel + v.len/2 > -R)) I.warn = true;
+    for (const o of crossings(v.axis, v.road)){
+      const I = o.I, rel = (v.p*v.dir - o.c)*v.dir; // <0 vor der Kreuzung
+      if (rel + v.len/2 > -o.stop + 2 && rel - v.len/2 < o.half) I.occ[v.axis] = true;
+      if (v.slow && !v.crashed && rel + v.len/2 > -o.stop + 3 && rel - v.len/2 < o.half + 4 && (v.v > 3 || rel + v.len/2 > -o.half)) I.warn = true;
     }}
 
   // Wellen: plötzlich viel Verkehr von einer Seite
   G.waveT -= dt;
-  if (G.waveT <= 0){
+  if (G.waveT <= 0 && !G.wavePlan){
     const dirs = ['E','W','S','N'];
     let d; do { d = dirs[Math.floor(Math.random()*4)]; } while (d === G.waveDir);
-    G.waveDir = d; G.waveT = 22 + Math.random()*8;
-    toast('Achtung! Jetzt kommen viele Fahrzeuge <b>'+DIRNAME[d]+'</b>!', 3.5);
+    G.wavePlan = {d, at:G.t + 8};
+    toast('📣 In 8 Sekunden kommen viele Fahrzeuge <b>'+DIRNAME[d]+'</b>!', 3.5);
+  }
+  if (G.wavePlan && G.t >= G.wavePlan.at){ G.waveDir = G.wavePlan.d; G.wavePlan = null; G.waveT = 22 + Math.random()*8; }
+  // Angekündigte Ereignisse an Orten (Stadion, Fabrik, Festplatz)
+  if (G.L.endless && G.spots.length && (G.nextSpecialT -= dt) <= 0){
+    G.nextSpecialT = 38 + Math.random()*14;
+    G.specials.push({spot:Math.floor(Math.random()*G.spots.length), kind:Math.random()<.5?'in':'out', n:12, t:G.t + LEAD, announced:false, started:false, left:0, next:0});
+  }
+  for (const e of G.specials){
+    const sp = G.spots[e.spot];
+    if (!e.announced && G.t >= e.t - LEAD){
+      e.announced = true;
+      const txt = e.kind==='in' ? sp.info.txtIn + ' (' + sp.info.flagIn + '), sie kommen <b>' + DIRNAME[compassOfDir(sp.axis, sp.dir)] + '</b>.'
+                                : sp.info.txtOut + ' (' + sp.info.flagOut + '), sie fahren <b>' + GO_NAME[compassOfDir(sp.axis, sp.dir)] + '</b>.';
+      toast('📣 ' + sp.info.icon + ' In ' + LEAD + ' Sekunden: ' + txt, 6);
+      Snd.tone(784,.18,'sine',.08); Snd.tone(988,.25,'sine',.08,null,.18);
+    }
+    if (!e.started && G.t >= e.t){ e.started = true; e.left = e.n; e.next = 0; }
+    if (e.started && e.left > 0 && (e.next -= dt) <= 0){
+      const entry = G.entries.find(en => en.axis===sp.axis && en.road===sp.road && en.dir===sp.dir);
+      const type = sp.type==='stadium' && Math.random() < .15 ? 'bus' : 'car';
+      const ok = e.kind==='out' ? trySpawn(entry, type, {p:sp.p, lane:0, flag:sp.info.flagOut})
+                                : trySpawn(entry, type, {lane:0, flag:sp.info.flagIn, sinkP:sp.p});
+      if (ok){ e.left--; e.next = .75 + Math.random()*.4; } else e.next = .15;
+    }
   }
 
   // Ereignisse (Enten, Feuerwehr)
@@ -650,6 +744,11 @@ function update(dt){
     }
   }
   // Takt: Verkehr ändert sich (Feierabend)
+  for (const ph of G.phases) if (!ph.warned && !ph.done && G.t >= ph.t - LEAD){
+    ph.warned = true;
+    const vert = (ph.dirW.S||0) + (ph.dirW.N||0) > (ph.dirW.E||0) + (ph.dirW.W||0);
+    toast('📣 In ' + LEAD + ' Sekunden ist Feierabend! Dann kommen viele Autos <b>' + (vert ? 'von oben und unten' : 'von links und rechts') + '</b>.', 5);
+  }
   for (const ph of G.phases) if (!ph.done && G.t >= ph.t){
     ph.done = true; G.dirW = ph.dirW;
     const vert = (ph.dirW.S||0) + (ph.dirW.N||0) > (ph.dirW.E||0) + (ph.dirW.W||0);
@@ -694,6 +793,10 @@ function update(dt){
   for (let k=vs.length-1;k>=0;k--){
     const v = vs[k];
     if (v.crashed){ v.crashT += dt; if (v.crashT > 2.2) vs.splice(k,1); continue; }
+    if (v.sinkP !== undefined && v.p >= v.sinkP){
+      G.fx.push({k:'text', x:sx(v), y:sy(v)-10, txt:v.flag||'✓', life:1, max:1, small:true});
+      vs.splice(k,1); G.passed++; Snd.ding(); continue;
+    }
     if (v.p > (v.dir>0 ? axisLen(v.axis) : 0) + v.len/2 + 4){
       if (G.greenWave && v.type!=='ducks' && compassOf(v)===G.greenWave){ G.waveTotal++; if (v.stops===0) G.waveGood++; }
       vs.splice(k,1); G.passed++; Snd.ding(); continue;
@@ -727,7 +830,6 @@ function update(dt){
   for (const v of vs) if (v.type==='ice' && !v.crashed && Math.random() < dt*1.5)
     G.fx.push({k:'note', x:sx(v), y:sy(v), vx:(Math.random()-.5)*20, vy:-30, life:1.4, max:1.4});
 
-  for (const c of G.clouds){ c.x += c.v*dt; if (c.x > G.W + 200) { c.x = -200; c.y = Math.random()*G.H; } }
   G.shake = Math.max(0, G.shake - dt*2.5);
   updateFx(dt);
 
@@ -740,12 +842,12 @@ function update(dt){
 
 /* Hinter der Kreuzung muss Platz sein, sonst bleibt man mitten drin stehen */
 function noRoom(v, leader, next){
-  const exit = next.cp + R, need = v.len + MIN_GAP + 4;
+  const exit = next.cp + next.half, need = v.len + MIN_GAP + 4;
   // nächste Ampel dahinter: ist sie nicht grün, ist ihre Haltelinie wie eine Wand
   let wall = Infinity;
   for (const o of crossings(v.axis, v.road)){
     const cp = o.c * v.dir;
-    if (cp > next.cp + 1 && cp - STOP < wall && lightFor(o.I, v.axis) !== 'green') wall = cp - STOP;
+    if (cp > next.cp + 1 && cp - o.stop < wall && lightFor(o.I, v.axis) !== 'green') wall = cp - o.stop;
   }
   let used = 0, L = leader, n = 0;
   while (L && n++ < 14){
@@ -765,8 +867,8 @@ function moveVehicle(v, leader, dt){
   // nächste Haltelinie
   const list = crossings(v.axis, v.road);
   let next = null;
-  if (v.dir > 0){ for (let k=0;k<list.length;k++){ const cp = list[k].c, sp = cp - STOP; if (front <= sp + .5){ next = {cp, sp, I:list[k].I}; break; } } }
-  else { for (let k=list.length-1;k>=0;k--){ const cp = -list[k].c, sp = cp - STOP; if (front <= sp + .5){ next = {cp, sp, I:list[k].I}; break; } } }
+  if (v.dir > 0){ for (let k=0;k<list.length;k++){ const cp = list[k].c, sp = cp - list[k].stop; if (front <= sp + .5){ next = {cp, sp, I:list[k].I, half:list[k].half}; break; } } }
+  else { for (let k=list.length-1;k>=0;k--){ const cp = -list[k].c, sp = cp - list[k].stop; if (front <= sp + .5){ next = {cp, sp, I:list[k].I, half:list[k].half}; break; } } }
 
   if (next){
     const dist = next.sp - front;
@@ -836,13 +938,15 @@ function makeScenery(){
   const rnd = mulberry32(G.seed);
   const items = [];
   const clear = (x,y,rad) => {
-    for (const Y of G.hR) if (Math.abs(y-Y) < R + SIDEWALK + 10 + rad) return false;
-    for (const X of G.vR) if (Math.abs(x-X) < R + SIDEWALK + 10 + rad) return false;
+    for (const r of G.roads.h) if (Math.abs(y-r.pos) < r.hw + SIDEWALK + 10 + rad) return false;
+    for (const r of G.roads.v) if (Math.abs(x-r.pos) < r.hw + SIDEWALK + 10 + rad) return false;
+    for (const sp of G.spots) if (Math.abs(x-sp.x) < sp.w/2 + rad + 8 && Math.abs(y-sp.y) < sp.h/2 + rad + 8) return false;
+    for (const b of (G.waveBtns||[])) if (Math.hypot(x-b.x, y-b.y) < rad + 34) return false;
     if (x < rad+6 || y < rad+6 || x > G.W-rad-6 || y > G.H-rad-6) return false;
     for (const it of items) if (Math.hypot(it.x-x, it.y-y) < it.rad + rad + 6) return false;
     return true;
   };
-  const roofs = ['#ff6b6b','#ff9f43','#4dabf7','#9b6bff','#f15bb5','#20c997'];
+  const roofs = ['#d98c7e','#d9b27a','#8fb0cf','#b3a3cc','#93bfa6','#c9a48c'];
   // Teich
   for (let tries=0; tries<200; tries++){ const x = rnd()*G.W, y = rnd()*G.H, rad = 70;
     if (clear(x,y,rad)){ items.push({k:'pond', x, y, rad, rx:80, ry:52}); break; } }
@@ -851,17 +955,17 @@ function makeScenery(){
     if (clear(x,y,rad)){ items.push({k:'play', x, y, rad}); break; } }
   // Häuser
   const area = G.W*G.H;
-  for (let n=0, tries=0; n < area/40000 && tries < 800; tries++){
+  for (let n=0, tries=0; n < area/85000 && tries < 800; tries++){
     const w = 56 + rnd()*36, h = 46 + rnd()*26, rad = Math.hypot(w,h)/2, x = rnd()*G.W, y = rnd()*G.H;
     if (clear(x,y,rad)){ items.push({k:'house', x, y, w, h, rad, roof: roofs[Math.floor(rnd()*roofs.length)], rot: rnd()<.5?0:Math.PI/2, chim: rnd()}); n++; }
   }
   // Bäume
-  for (let n=0, tries=0; n < area/9000 && tries < 3000; tries++){
+  for (let n=0, tries=0; n < area/20000 && tries < 3000; tries++){
     const rad = 14 + rnd()*14, x = rnd()*G.W, y = rnd()*G.H;
     if (clear(x,y,rad)){ items.push({k:'tree', x, y, rad, hue: rnd(), apple: rnd()<.25}); n++; }
   }
   // Blumen
-  for (let n=0, tries=0; n < area/14000 && tries < 3000; tries++){
+  for (let n=0, tries=0; n < area/70000 && tries < 3000; tries++){
     const rad = 12, x = rnd()*G.W, y = rnd()*G.H;
     if (clear(x,y,rad)){ items.push({k:'flowers', x, y, rad, seed: rnd()*1e6|0}); n++; }
   }
@@ -876,58 +980,71 @@ function renderBackground(){
   c.setTransform(pw/G.W, 0, 0, ph/G.H, 0, 0);
   const rnd = mulberry32(G.seed+1);
 
-  // Wiese
-  c.fillStyle = '#86d665'; c.fillRect(0,0,G.W,G.H);
-  for (let k=0;k<G.W*G.H/2500;k++){ c.fillStyle = rnd()<.5 ? 'rgba(255,255,255,.07)' : 'rgba(40,110,30,.08)';
-    c.beginPath(); c.ellipse(rnd()*G.W, rnd()*G.H, 10+rnd()*30, 6+rnd()*16, rnd()*3, 0, 7); c.fill(); }
-  for (let k=0;k<G.W*G.H/900;k++){ c.strokeStyle='rgba(50,120,40,.25)'; c.lineWidth=1.2; const x=rnd()*G.W, y=rnd()*G.H;
-    c.beginPath(); c.moveTo(x,y); c.lineTo(x+2,y-5); c.moveTo(x+3,y); c.lineTo(x+5,y-4); c.stroke(); }
-
+  // Wiese, ruhig
+  c.fillStyle = '#8fd174'; c.fillRect(0,0,G.W,G.H);
+  for (let k=0;k<G.W*G.H/6000;k++){ c.fillStyle = rnd()<.5 ? 'rgba(255,255,255,.05)' : 'rgba(40,110,30,.05)';
+    c.beginPath(); c.ellipse(rnd()*G.W, rnd()*G.H, 14+rnd()*30, 8+rnd()*16, rnd()*3, 0, 7); c.fill(); }
+  const RH = G.roads.h, RV = G.roads.v;
   // Gehwege
-  c.fillStyle = '#efe2c4';
-  for (const Y of G.hR) c.fillRect(0, Y-R-SIDEWALK, G.W, (R+SIDEWALK)*2);
-  for (const X of G.vR) c.fillRect(X-R-SIDEWALK, 0, (R+SIDEWALK)*2, G.H);
-  c.strokeStyle = 'rgba(160,140,100,.35)'; c.lineWidth = 1;
-  for (const Y of G.hR) for (let x=0;x<G.W;x+=22){ c.beginPath(); c.moveTo(x,Y-R-SIDEWALK); c.lineTo(x,Y-R); c.moveTo(x,Y+R); c.lineTo(x,Y+R+SIDEWALK); c.stroke(); }
-  for (const X of G.vR) for (let y=0;y<G.H;y+=22){ c.beginPath(); c.moveTo(X-R-SIDEWALK,y); c.lineTo(X-R,y); c.moveTo(X+R,y); c.lineTo(X+R+SIDEWALK,y); c.stroke(); }
+  c.fillStyle = '#ece3cf';
+  for (const r of RH) c.fillRect(0, r.pos-r.hw-SIDEWALK, G.W, (r.hw+SIDEWALK)*2);
+  for (const r of RV) c.fillRect(r.pos-r.hw-SIDEWALK, 0, (r.hw+SIDEWALK)*2, G.H);
   // Bordstein
-  c.fillStyle = '#d4c49e';
-  for (const Y of G.hR){ c.fillRect(0,Y-R-3,G.W,3); c.fillRect(0,Y+R,G.W,3); }
-  for (const X of G.vR){ c.fillRect(X-R-3,0,3,G.H); c.fillRect(X+R,0,3,G.H); }
-
-  // Asphalt
-  c.fillStyle = '#5d6675';
-  for (const Y of G.hR) c.fillRect(0, Y-R, G.W, R*2);
-  for (const X of G.vR) c.fillRect(X-R, 0, R*2, G.H);
-  // Asphalt-Körnung
-  for (let k=0;k<G.W*G.H/300;k++){ const x=rnd()*G.W, y=rnd()*G.H; let on=false;
-    for (const Y of G.hR) if (Math.abs(y-Y)<R) on=true; for (const X of G.vR) if (Math.abs(x-X)<R) on=true;
-    if (on){ c.fillStyle = rnd()<.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.06)'; c.fillRect(x,y,2,2); } }
-
-  // Mittellinie (gestrichelt), nicht in Kreuzungen
-  const inBoxH = x => G.vR.some(X => Math.abs(x-X) < STOP+2);
-  const inBoxV = y => G.hR.some(Y => Math.abs(y-Y) < STOP+2);
-  c.fillStyle = '#fff6d0';
-  for (const Y of G.hR) for (let x=6;x<G.W;x+=34) if (!inBoxH(x) && !inBoxH(x+18)) rr(c,x,Y-2,18,4,2), c.fill();
-  for (const X of G.vR) for (let y=6;y<G.H;y+=34) if (!inBoxV(y) && !inBoxV(y+18)) rr(c,X-2,y,4,18,2), c.fill();
-
-  // Zebrastreifen + Haltelinien (weiß)
-  for (const Y of G.hR) for (const X of G.vR){
-    c.fillStyle = 'rgba(255,255,255,.92)';
-    for (let k=-R+5;k<R-4;k+=13){
-      rr(c, X-R-26, Y+k, 22, 8, 2); c.fill(); rr(c, X+R+4, Y+k, 22, 8, 2); c.fill();
-      rr(c, X+k, Y-R-26, 8, 22, 2); c.fill(); rr(c, X+k, Y+R+4, 8, 22, 2); c.fill();
-    }
-    c.fillStyle = '#ffffff';
-    c.fillRect(X-STOP-4, Y, 4, R);       // von links
-    c.fillRect(X+STOP, Y-R, 4, R);       // von rechts
-    c.fillRect(X-R, Y-STOP-4, R, 4);     // von oben
-    c.fillRect(X, Y+STOP, R, 4);         // von unten
-    // Richtungspfeile auf der Fahrbahn
-    c.fillStyle = 'rgba(255,255,255,.55)';
-    arrow(c, X-STOP-40, Y+LANE, 0); arrow(c, X+STOP+40, Y-LANE, Math.PI);
-    arrow(c, X-LANE, Y-STOP-40, Math.PI/2); arrow(c, X+LANE, Y+STOP+40, -Math.PI/2);
+  c.fillStyle = '#d6c9a8';
+  for (const r of RH){ c.fillRect(0,r.pos-r.hw-3,G.W,3); c.fillRect(0,r.pos+r.hw,G.W,3); }
+  for (const r of RV){ c.fillRect(r.pos-r.hw-3,0,3,G.H); c.fillRect(r.pos+r.hw,0,3,G.H); }
+  // Einfahrten zu den Orten
+  for (const sp of G.spots){
+    const r = G.roads[sp.axis][sp.road], from = r.pos + sp.side*r.hw, to = sp.perp - sp.side*(sp.axis==='h'?sp.h:sp.w)/2;
+    c.fillStyle = '#6b7482';
+    if (sp.axis==='h') c.fillRect(sp.along-16, Math.min(from,to), 32, Math.abs(to-from)+2); else c.fillRect(Math.min(from,to), sp.along-16, Math.abs(to-from)+2, 32);
   }
+  // Asphalt
+  c.fillStyle = '#5f6876';
+  for (const r of RH) c.fillRect(0, r.pos-r.hw, G.W, r.hw*2);
+  for (const r of RV) c.fillRect(r.pos-r.hw, 0, r.hw*2, G.H);
+  // Markierungen: Nebenstraße = gestrichelte Mitte, Hauptstraße = grüner Mittelstreifen + Spurlinien
+  const nearBox = (pos, list) => list.some(o => Math.abs(pos - o.pos) < o.hw + STOP_GAP + 2);
+  for (const r of RH){
+    if (r.lanes===2){
+      c.fillStyle = '#7cc26a'; c.fillRect(0, r.pos-5, G.W, 10); c.fillStyle = '#a7dc92'; c.fillRect(0, r.pos-5, G.W, 2);
+      c.fillStyle = 'rgba(255,255,255,.8)';
+      for (let x=6;x<G.W;x+=30) if (!nearBox(x,RV) && !nearBox(x+14,RV)){ c.fillRect(x, r.pos-36, 14, 3); c.fillRect(x, r.pos+33, 14, 3); }
+    } else { c.fillStyle = '#fff6d0'; for (let x=6;x<G.W;x+=34) if (!nearBox(x,RV) && !nearBox(x+18,RV)){ rr(c,x,r.pos-2,18,4,2); c.fill(); } }
+  }
+  for (const r of RV){
+    if (r.lanes===2){
+      c.fillStyle = '#7cc26a'; c.fillRect(r.pos-5, 0, 10, G.H); c.fillStyle = '#a7dc92'; c.fillRect(r.pos-5, 0, 2, G.H);
+      c.fillStyle = 'rgba(255,255,255,.8)';
+      for (let y=6;y<G.H;y+=30) if (!nearBox(y,RH) && !nearBox(y+14,RH)){ c.fillRect(r.pos-36, y, 3, 14); c.fillRect(r.pos+33, y, 3, 14); }
+    } else { c.fillStyle = '#fff6d0'; for (let y=6;y<G.H;y+=34) if (!nearBox(y,RH) && !nearBox(y+18,RH)){ rr(c,r.pos-2,y,4,18,2); c.fill(); } }
+  }
+  // Kreuzungen: Mittelstreifen unterbrechen, Zebrastreifen, Haltelinien, Pfeile
+  for (const row of G.ints) for (const I of row){
+    const X = I.x, Y = I.y, hH = I.hwH, hV = I.hwV, sH = hV + STOP_GAP, sV = hH + STOP_GAP;
+    c.fillStyle = '#5f6876';
+    c.fillRect(X - sH, Y - hH, 2*sH, 2*hH); c.fillRect(X - hV, Y - sV, 2*hV, 2*sV);
+    c.fillStyle = 'rgba(255,255,255,.92)';
+    for (let k=-hH+5;k<hH-4;k+=13){ rr(c, X-hV-26, Y+k, 22, 8, 2); c.fill(); rr(c, X+hV+4, Y+k, 22, 8, 2); c.fill(); }
+    for (let k=-hV+5;k<hV-4;k+=13){ rr(c, X+k, Y-hH-26, 8, 22, 2); c.fill(); rr(c, X+k, Y+hH+4, 8, 22, 2); c.fill(); }
+    c.fillStyle = '#ffffff';
+    c.fillRect(X-sH-4, Y, 4, hH); c.fillRect(X+sH, Y-hH, 4, hH);
+    c.fillRect(X-hV, Y-sV-4, hV, 4); c.fillRect(X, Y+sV, hV, 4);
+    c.fillStyle = 'rgba(255,255,255,.5)';
+    const rh = G.roads.h[I.i], rv = G.roads.v[I.j];
+    for (let l=0;l<rh.lanes;l++){ arrow(c, X-sH-40, laneLat('h',I.i,1,l), 0); arrow(c, X+sH+40, laneLat('h',I.i,-1,l), Math.PI); }
+    for (let l=0;l<rv.lanes;l++){ arrow(c, laneLat('v',I.j,1,l), Y-sV-40, Math.PI/2); arrow(c, laneLat('v',I.j,-1,l), Y+sV+40, -Math.PI/2); }
+  }
+  // Straßenschilder mit Namen
+  c.font = '700 13px Nunito, sans-serif'; c.textBaseline = 'middle';
+  const sign = (x, y, name) => { const w = c.measureText(name).width + 16; c.fillStyle = 'rgba(0,0,0,.15)'; rr(c, x-w/2+2, y-9+2, w, 20, 5); c.fill();
+    c.fillStyle = '#2b6cb0'; rr(c, x-w/2, y-9, w, 20, 5); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; rr(c, x-w/2+2, y-7, w-4, 16, 4); c.stroke();
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(name, x, y+1); };
+  for (const r of RH){ const x = (RV.length ? Math.max(130, (RV[0].pos - RV[0].hw)/2) : G.W*.25); sign(x, r.pos - r.hw - SIDEWALK/2, r.name); }
+  for (const r of RV){ const y = (RH.length ? Math.max(40, (RH[0].pos - RH[0].hw)/2) : G.H*.25); c.save(); c.translate(r.pos + r.hw + SIDEWALK/2, y); c.rotate(Math.PI/2); sign(0, 0, r.name); c.restore(); }
+  c.textBaseline = 'alphabetic';
+  // Orte
+  for (const sp of G.spots) drawSpot(c, sp);
 
   // Deko
   const sc = G.scenery.slice().sort((a,b)=>(a.k==='tree')-(b.k==='tree') || a.y-b.y);
@@ -936,6 +1053,37 @@ function renderBackground(){
   // Rahmen-Schatten innen
   const gr = c.createLinearGradient(0,0,0,24); gr.addColorStop(0,'rgba(0,0,0,.12)'); gr.addColorStop(1,'rgba(0,0,0,0)');
   c.fillStyle = gr; c.fillRect(0,0,G.W,24);
+}
+function drawSpot(c, sp){
+  const x = sp.x, y = sp.y, w = sp.w, h = sp.h;
+  c.fillStyle = 'rgba(0,0,0,.15)'; rr(c, x-w/2+5, y-h/2+6, w, h, 14); c.fill();
+  if (sp.type==='stadium'){
+    c.fillStyle = '#9aa7b8'; rr(c, x-w/2, y-h/2, w, h, Math.min(w,h)/2.2); c.fill();
+    c.fillStyle = '#c9d3df'; rr(c, x-w/2+8, y-h/2+8, w-16, h-16, Math.min(w,h)/2.6); c.fill();
+    const fw = w-36, fh = h-36; c.fillStyle = '#4caf50'; rr(c, x-fw/2, y-fh/2, fw, fh, 6); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.12)'; for (let k=0;k<6;k++) if (k%2) c.fillRect(x-fw/2 + k*fw/6, y-fh/2, fw/6, fh);
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x-fw/2+3, y-fh/2+3, fw-6, fh-6);
+    c.beginPath(); c.moveTo(x, y-fh/2+3); c.lineTo(x, y+fh/2-3); c.stroke(); c.beginPath(); c.arc(x, y, Math.min(fw,fh)*.18, 0, 7); c.stroke();
+  } else if (sp.type==='factory'){
+    c.fillStyle = '#c8ced8'; rr(c, x-w/2, y-h/2, w, h, 8); c.fill();
+    const bw = w*.72, bh = h*.62; c.fillStyle = '#8796ab'; rr(c, x-w/2+10, y-h/2+10, bw, bh, 4); c.fill();
+    c.fillStyle = '#a6b3c4'; for (let k=0;k<5;k++){ const sx2 = x-w/2+10 + k*bw/5; c.beginPath(); c.moveTo(sx2, y-h/2+10+bh); c.lineTo(sx2, y-h/2+10); c.lineTo(sx2+bw/5, y-h/2+10+bh*.5); c.closePath(); c.fill(); }
+    c.fillStyle = '#b55a4a'; c.beginPath(); c.arc(x+w/2-24, y-h/2+22, 11, 0, 7); c.fill(); c.fillStyle = '#7d3f33'; c.beginPath(); c.arc(x+w/2-24, y-h/2+22, 6, 0, 7); c.fill();
+    c.fillStyle = '#ffffff'; for (let k=0;k<4;k++){ c.fillRect(x-w/2+14+k*22, y+h/2-20, 14, 6); }
+  } else {
+    c.fillStyle = '#f2e2bf'; rr(c, x-w/2, y-h/2, w, h, 14); c.fill();
+    const cx = x - w*.22, cy = y - h*.05, rad = Math.min(w,h)*.3;
+    c.strokeStyle = '#9b6bff'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, rad, 0, 7); c.stroke();
+    c.lineWidth = 1.5; for (let k=0;k<8;k++){ const a = k*Math.PI/4; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx+Math.cos(a)*rad, cy+Math.sin(a)*rad); c.stroke(); }
+    const gc = ['#ff6b6b','#ffd23f','#4dabf7','#2ecc71']; for (let k=0;k<8;k++){ const a = k*Math.PI/4; c.fillStyle = gc[k%4]; c.beginPath(); c.arc(cx+Math.cos(a)*rad, cy+Math.sin(a)*rad, 5, 0, 7); c.fill(); }
+    for (let k=0;k<2;k++){ const tx = x + w*.18 + k*w*.2, ty = y + (k?h*.15:-h*.15); c.fillStyle = k ? '#f15bb5' : '#ff9f43'; c.beginPath(); c.arc(tx, ty, 16, 0, 7); c.fill();
+      c.fillStyle = '#fff'; for (let q=0;q<4;q++){ c.beginPath(); c.moveTo(tx, ty); c.arc(tx, ty, 16, q*Math.PI/2, q*Math.PI/2+Math.PI/4); c.closePath(); c.fill(); } }
+  }
+  // Namensschild
+  c.font = '700 14px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const label = sp.info.icon + ' ' + sp.info.name, tw = c.measureText(label).width + 18;
+  c.fillStyle = '#fffaf0'; rr(c, x - tw/2, y + h/2 - 14, tw, 24, 12); c.fill(); c.strokeStyle = sp.info.col; c.lineWidth = 2.5; c.stroke();
+  c.fillStyle = '#233047'; c.fillText(label, x, y + h/2 - 1); c.textBaseline = 'alphabetic';
 }
 function arrow(c,x,y,a){ c.save(); c.translate(x,y); c.rotate(a); c.beginPath(); c.moveTo(12,0); c.lineTo(0,-8); c.lineTo(0,-3); c.lineTo(-12,-3); c.lineTo(-12,3); c.lineTo(0,3); c.lineTo(0,8); c.closePath(); c.fill(); c.restore(); }
 
@@ -1009,15 +1157,14 @@ function draw(){
   drawFx();
   // Warteschlangen am Rand
   for (const en of G.entries) if (en.pending > 0) drawPending(en);
-  // Wolken
-  for (const c of G.clouds){ ctx.fillStyle='rgba(255,255,255,.2)';
-    for (const [dx,dy,r] of [[0,0,46],[40,8,38],[-38,10,34],[10,22,36]]){ ctx.beginPath(); ctx.arc(c.x+dx*c.s, c.y+dy*c.s, r*c.s, 0, 7); ctx.fill(); } }
+  // Ankündigungen an den Orten
+  drawForecasts();
   ctx.restore();
 
   // Hinweis-Hand im Takt: auf die Straße tippen
   if (G.taktHint && G.taktTaps === 0 && G.running){
     const I = G.ints[0][0], b = Math.sin(G.t*5)*8;
-    const hx = G.taktHint==='v' ? I.x + 60 : I.x - STOP - 90, hy = G.taktHint==='v' ? I.y - STOP - 90 + b : I.y + 70 + b;
+    const hx = G.taktHint==='v' ? I.x + 60 : I.x - stopD(I,'h') - 90, hy = G.taktHint==='v' ? I.y - stopD(I,'v') - 90 + b : I.y + 70 + b;
     ctx.save(); ctx.translate(hx, hy); ctx.font = '700 20px Fredoka, sans-serif'; ctx.textAlign='center';
     ctx.fillStyle='#fffaf0'; rr(ctx,-92,24,184,34,14); ctx.fill(); ctx.fillStyle='#233047'; ctx.fillText('Tippe auf die Straße!', 0, 47);
     ctx.font = '44px sans-serif'; ctx.fillText('👆', -14, 18); ctx.restore();
@@ -1038,8 +1185,9 @@ function lampColor(st){ return st==='green' ? '#2ecc71' : st==='yellow' ? '#ffd2
 function drawStopBars(I){
   const sh = lampColor(lightFor(I,'h')), sv = lampColor(lightFor(I,'v'));
   ctx.globalAlpha = .9;
-  ctx.fillStyle = sh; rr(ctx, I.x-STOP-9, I.y+3, 7, R-6, 3); ctx.fill(); rr(ctx, I.x+STOP+2, I.y-R+3, 7, R-6, 3); ctx.fill();
-  ctx.fillStyle = sv; rr(ctx, I.x-R+3, I.y-STOP-9, R-6, 7, 3); ctx.fill(); rr(ctx, I.x+3, I.y+STOP+2, R-6, 7, 3); ctx.fill();
+  const sH = stopD(I,'h'), sV = stopD(I,'v'), hH = I.hwH, hV = I.hwV;
+  ctx.fillStyle = sh; rr(ctx, I.x-sH-9, I.y+3, 7, hH-6, 3); ctx.fill(); rr(ctx, I.x+sH+2, I.y-hH+3, 7, hH-6, 3); ctx.fill();
+  ctx.fillStyle = sv; rr(ctx, I.x-hV+3, I.y-sV-9, hV-6, 7, 3); ctx.fill(); rr(ctx, I.x+3, I.y+sV+2, hV-6, 7, 3); ctx.fill();
   ctx.globalAlpha = 1;
 }
 function drawHead(x, y, st){
@@ -1084,7 +1232,8 @@ function drawDial(I){
 function drawFlash(I){
   if (!I.flash || I.flashT <= 0) return;
   const a = Math.min(1, I.flashT), col = I.flash==='h' ? COL_H : COL_V;
-  const boxes = I.flash==='h' ? [[I.x-STOP-150, I.y-R-4, 150, R*2+8],[I.x+STOP, I.y-R-4, 150, R*2+8]] : [[I.x-R-4, I.y-STOP-150, R*2+8, 150],[I.x-R-4, I.y+STOP, R*2+8, 150]];
+  const sH = stopD(I,'h'), sV = stopD(I,'v'), hH = I.hwH, hV = I.hwV;
+  const boxes = I.flash==='h' ? [[I.x-sH-150, I.y-hH-4, 150, hH*2+8],[I.x+sH, I.y-hH-4, 150, hH*2+8]] : [[I.x-hV-4, I.y-sV-150, hV*2+8, 150],[I.x-hV-4, I.y+sV, hV*2+8, 150]];
   for (const [x,y,w,h] of boxes){
     ctx.globalAlpha = a*.28; ctx.fillStyle = '#ffffff'; rr(ctx,x,y,w,h,12); ctx.fill();
     ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.stroke();
@@ -1115,10 +1264,11 @@ function drawWaveBtns(){
 
 function drawLights(I){
   const sh = lightFor(I,'h'), sv = lightFor(I,'v');
-  drawHead(I.x-STOP-12, I.y+R+28, sh);
-  drawHead(I.x+STOP+12, I.y-R-28, sh);
-  drawHead(I.x-R-20, I.y-STOP-14, sv);
-  drawHead(I.x+R+20, I.y+STOP+14, sv);
+  const sH = stopD(I,'h'), sV = stopD(I,'v');
+  drawHead(I.x-sH-12, I.y+I.hwH+28, sh);
+  drawHead(I.x+sH+12, I.y-I.hwH-28, sh);
+  drawHead(I.x-I.hwV-20, I.y-sV-14, sv);
+  drawHead(I.x+I.hwV+20, I.y+sV+14, sv);
   if (G.takt){ drawDial(I); return; }
   // Knopf in der Mitte: zeigt, wer gerade fahren darf
   const busy = I.yellowT > 0 || I.redT > 0;
@@ -1156,6 +1306,32 @@ function drawLights(I){
   }
 }
 
+/* Countdown und Pfeile an Orten, bevor viele Autos kommen */
+function drawForecasts(){
+  for (const e of G.specials){
+    if (!e.announced || (e.started && e.left <= 0)) continue;
+    const sp = G.spots[e.spot], left = Math.ceil(e.t - G.t), col = sp.info.col;
+    // Pfeile auf der Spur in Fahrtrichtung
+    const lat = laneLat(sp.axis, sp.road, sp.dir, 0), L = axisLen(sp.axis);
+    const from = e.kind==='out' ? sp.along : (sp.dir>0 ? 0 : L), to = e.kind==='out' ? (sp.dir>0 ? L : 0) : sp.along;
+    const n = Math.floor(Math.abs(to-from)/60), ph = (G.t*1.5) % 1;
+    for (let k=0;k<n;k++){
+      const s2 = from + Math.sign(to-from)*(k+ph)*60, a = .25 + .5*Math.sin((k+ph)/Math.max(1,n)*Math.PI);
+      const ang = sp.axis==='h' ? (sp.dir>0?0:Math.PI) : (sp.dir>0?Math.PI/2:-Math.PI/2);
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(sp.axis==='h' ? s2 : lat, sp.axis==='h' ? lat : s2); ctx.rotate(ang);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(10,0); ctx.lineTo(-4,-10); ctx.lineTo(-4,-4); ctx.lineTo(2,0); ctx.lineTo(-4,4); ctx.lineTo(-4,10); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    // Countdown am Ort
+    const bx = sp.x, by = sp.y - sp.h/2 + 4, pul = 1 + Math.sin(G.t*6)*.06;
+    ctx.save(); ctx.translate(bx, by); ctx.scale(pul, pul);
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(2, 3, 24, 0, 7); ctx.fill();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 24, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (left > 0){ ctx.font = '700 22px Fredoka, sans-serif'; ctx.fillText(left, 0, 1); }
+    else { ctx.font = '18px sans-serif'; ctx.fillText(e.kind==='out' ? sp.info.flagOut : sp.info.flagIn, 0, 1); }
+    ctx.restore(); ctx.textBaseline = 'alphabetic';
+  }
+}
 function drawPending(en){
   const L = axisLen(en.axis), lat = laneLat(en.axis, en.road, en.dir);
   const along = en.dir>0 ? 22 : L-22;
@@ -1169,15 +1345,21 @@ function drawPending(en){
   ctx.restore();
 }
 
-function eyes(x, y, spread, r, v, angry){
+function eyes(x, y, spread, r, v, worried){
   const closed = v.blink < 0;
   for (const s of [-1,1]){
     ctx.fillStyle='#fff'; ctx.beginPath();
-    if (closed) ctx.ellipse(x, y+s*spread, r*.9, r*.25, 0, 0, 7); else ctx.arc(x, y+s*spread, r, 0, 7);
-    ctx.fill(); ctx.strokeStyle='rgba(35,48,71,.5)'; ctx.lineWidth=.8; ctx.stroke();
-    if (!closed){ ctx.fillStyle='#233047'; ctx.beginPath(); ctx.arc(x+r*.35, y+s*spread, r*.5, 0, 7); ctx.fill(); }
-    if (angry){ ctx.strokeStyle='#233047'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(x+r*1.3, y+s*(spread-r*.9)); ctx.lineTo(x-r*.9, y+s*(spread+r*.6)); ctx.stroke(); }
+    if (closed) ctx.ellipse(x, y+s*spread, r*.35, r*.95, 0, 0, 7); else ctx.arc(x, y+s*spread, r*1.1, 0, 7);
+    ctx.fill(); ctx.strokeStyle='rgba(35,48,71,.35)'; ctx.lineWidth=.7; ctx.stroke();
+    if (!closed){
+      ctx.fillStyle='#233047'; ctx.beginPath(); ctx.arc(x+r*.2, y+s*spread, r*.62, 0, 7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x+r*.35, y+s*spread - r*.25, r*.22, 0, 7); ctx.fill();
+    }
   }
+  // Lächeln (von oben gesehen vorn) oder ein Schweißtropfen beim langen Warten
+  ctx.strokeStyle = '#233047'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x + r*1.4, y, r*1.1, -Math.PI/2.6, Math.PI/2.6); ctx.stroke();
+  if (worried){ ctx.fillStyle = '#7fd0ff'; ctx.beginPath(); ctx.arc(x - r*.6, y - spread - r*1.6, r*.55, 0, 7); ctx.fill(); }
 }
 
 function drawVehicle(v){
@@ -1190,15 +1372,14 @@ function drawVehicle(v){
   if (v.type!=='ducks' && v.type!=='bike'){ ctx.fillStyle='rgba(0,0,0,.2)'; rr(ctx,-L/2+3,-W/2+4,L,W,7); ctx.fill(); }
   switch(v.type){
   case 'car': {
-    const col = v.angry ? shade(v.color, -.12) : v.color;
-    ctx.fillStyle = col; rr(ctx,-L/2,-W/2,L,W,8); ctx.fill();
+    ctx.fillStyle = v.color; rr(ctx,-L/2,-W/2,L,W,8); ctx.fill();
     ctx.strokeStyle = shade(v.color,-.3); ctx.lineWidth=1.5; ctx.stroke();
     ctx.fillStyle = shade(v.color,.25); rr(ctx,-L/2+11,-W/2+3,L-25,W-6,5); ctx.fill();
     ctx.fillStyle = '#bfe9ff'; rr(ctx,L/2-17,-W/2+3,8,W-6,3); ctx.fill();
     ctx.fillStyle = '#9fd3f0'; rr(ctx,-L/2+4,-W/2+4,6,W-8,2); ctx.fill();
     ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.arc(L/2-2.5, -W/2+4, 2.4, 0, 7); ctx.arc(L/2-2.5, W/2-4, 2.4, 0, 7); ctx.fill();
     ctx.fillStyle = '#ff6b6b'; ctx.fillRect(-L/2, -W/2+3, 2, 4); ctx.fillRect(-L/2, W/2-7, 2, 4);
-    eyes(L/2-13, 0, 4.6, 3.6, v, v.angry);
+    eyes(L/2-15, 0, 4.8, 3.6, v, v.angry);
     break; }
   case 'bike': {
     ctx.fillStyle='rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(3,3,L/2,5,0,0,7); ctx.fill();
@@ -1281,8 +1462,16 @@ function drawVehicle(v){
     ctx.fillStyle = v.type==='fire' ? '#e63946' : '#233047'; ctx.fillText(v.emote, 0, 1);
     ctx.restore();
   } else if (v.angry && !v.crashed){
-    ctx.fillStyle='#ff4d4d'; ctx.beginPath(); ctx.arc(x+10, y-16, 7, 0, 7); ctx.fill();
-    ctx.fillStyle='#fff'; ctx.font='800 11px Nunito, sans-serif'; ctx.textAlign='center'; ctx.fillText('!', x+10, y-12);
+    ctx.fillStyle='#ff9f43'; ctx.beginPath(); ctx.arc(x+10, y-16, 7, 0, 7); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='800 11px Nunito, sans-serif'; ctx.textAlign='center'; ctx.fillText('…', x+10, y-14);
+  }
+  // Fähnchen: wohin will das Auto?
+  if (v.flag && !v.crashed){
+    const fx = x - 6, fy = y - 8, wv = Math.sin(G.t*8 + v.id)*2;
+    ctx.strokeStyle = '#5b6470'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy-24); ctx.stroke();
+    ctx.fillStyle = FLAG_COL[v.flag] || '#fff'; ctx.beginPath(); ctx.moveTo(fx, fy-24); ctx.lineTo(fx+24, fy-19+wv); ctx.lineTo(fx, fy-12); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v.flag, fx+9, fy-18+wv*.4); ctx.textBaseline = 'alphabetic';
   }
 }
 
@@ -1294,7 +1483,7 @@ function drawFx(){
     else if (f.k==='feather'){ ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.rot + f.life*3); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(0,0,7,3,0,0,7); ctx.fill(); ctx.restore(); }
     else if (f.k==='star'){ const r = 26; ctx.save(); ctx.translate(f.x + Math.cos(f.a)*r, f.y - 20 + Math.sin(f.a)*r*.45); ctx.fillStyle='#ffd23f'; star5(ctx, 0, 0, 7, 3); ctx.fill(); ctx.restore(); }
     else if (f.k==='text'){ ctx.save(); ctx.translate(f.x, f.y); const s = 1 + Math.max(0, f.life - f.max + .25)*2; ctx.scale(s,s);
-      ctx.font='700 30px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.lineWidth=6; ctx.strokeStyle='#233047'; ctx.strokeText(f.txt,0,0); ctx.fillStyle='#ffd23f'; ctx.fillText(f.txt,0,0); ctx.restore(); }
+      ctx.font = f.small ? '24px sans-serif' : '700 30px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.lineWidth=6; ctx.strokeStyle='#233047'; ctx.strokeText(f.txt,0,0); ctx.fillStyle='#ffd23f'; ctx.fillText(f.txt,0,0); ctx.restore(); }
     else if (f.k==='plus'){ ctx.save(); ctx.translate(f.x, f.y - (f.max-f.life)*30); ctx.font='700 26px Fredoka, sans-serif'; ctx.textAlign='center';
       ctx.lineWidth=6; ctx.strokeStyle='#fff'; ctx.strokeText(f.txt,0,0); ctx.fillStyle=f.col; ctx.fillText(f.txt,0,0); ctx.restore(); }
     else if (f.k==='note'){ ctx.fillStyle='#f15bb5'; ctx.font='700 16px sans-serif'; ctx.textAlign='center'; ctx.fillText('♪', f.x, f.y); }
@@ -1312,7 +1501,8 @@ let lastHud = '';
 function updateHUD(force){
   if (!G) return;
   const prog = G.L.endless ? '' : Math.min(1, G.passed/G.goal);
-  const key = [G.passed, G.hearts, Math.round(G.jam), G.waveTotal, G.speed].join('|');
+  const up = upcoming(), upTxt = up ? (up.left > 0 ? up.icon + ' in ' + Math.ceil(up.left) + ' s ' + up.txt : up.icon + ' jetzt!') : '';
+  const key = [G.passed, G.hearts, Math.round(G.jam), G.waveTotal, G.speed, upTxt].join('|');
   if (!force && key === lastHud) return; lastHud = key;
   $('hudName').textContent = G.L.name;
   $('progTxt').textContent = G.L.endless ? G.passed + ' · Rekord ' + Math.max(save.best, 0) : G.passed + '/' + G.goal;
@@ -1323,6 +1513,7 @@ function updateHUD(force){
   $('hudJam').classList.toggle('danger', G.jam >= 75);
   $('wavePill').hidden = !G.greenWave; $('waveTxt').textContent = wavePct() + ' %';
   $('btnSpeed').hidden = !G.takt; $('btnSpeed').textContent = G.speed + '×';
+  $('nextPill').hidden = !upTxt; $('nextTxt').textContent = upTxt;
 }
 
 const screens = ['title','levels','intro','pause','result'];
@@ -1503,7 +1694,7 @@ function taktTap(I, axis){
   P[mine] += 2; P[other] -= 2;
   stepProgram(I, 0); if (G.waveSel) applyWave();
   G.taktTaps++;
-  const ax = axis==='h' ? I.x - STOP - 70 : I.x, ay = axis==='h' ? I.y : I.y - STOP - 70;
+  const ax = axis==='h' ? I.x - stopD(I,'h') - 70 : I.x, ay = axis==='h' ? I.y : I.y - stopD(I,'v') - 70;
   G.fx.push({k:'plus', x:ax, y:ay, txt:'+2 s', col: axis==='h' ? COL_H : COL_V, life:1.1, max:1.1});
   Snd.tone(axis==='h' ? 660 : 880, .09, 'triangle', .07); Snd.tone(axis==='h' ? 990 : 1175, .1, 'triangle', .06, null, .07);
 }

@@ -58,5 +58,7 @@ Ziel jeder Aufgabe: eine bestimmte Zahl an Fahrzeugen sicher durchlassen, ohne d
 - Zwei Spielarten: **Selbst schalten** (Tippen auf die Kreuzung schaltet um) und **Ampel-Takt** (Ampeln schalten von allein
   im festen Takt; Tippen auf eine Straße gibt ihr 2 s mehr Grün, die Ampel-Uhr auf der Kreuzung zeigt die Aufteilung,
   🌊-Knöpfe am Straßenrand schalten eine grüne Welle). 6 Takt-Aufgaben, ⏩ spielt bis zu 3× so schnell.
+- Stadt: Haupt- (2 Spuren je Richtung) und Nebenstraßen mit Namen; Stadion, Fabrik und Festplatz kündigen 12 s vorher an,
+  wann viele Autos kommen (Countdown oben und am Ort, Pfeile in Fahrtrichtung). Autos zeigen ihr Ziel mit Fähnchen (⚽ 💼 🏠 ⭐).
 - Steuerung: Tippen/Klicken auf eine Kreuzung, am Computer auch Tasten 1 bis 9, Leertaste (eine Kreuzung), P/Esc für Pause.
 - Sterne und Rekord werden nur lokal im Browser gespeichert. Töne werden im Browser erzeugt, es gibt keine Downloads.
