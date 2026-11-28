@@ -42,3 +42,18 @@ Einträge kann nur man selbst im Supabase-Dashboard bearbeiten oder löschen.
 ## Steuerung
 
 `←` `→` lenken · `↓` / Leertaste bremsen · `P` Pause · auf dem Handy Knöpfe am Bildschirm.
+
+---
+
+# Ampel-Helden (`ampel/`)
+
+Ein Ampelspiel für Kinder, Stadt von oben gesehen. Man tippt auf eine Kreuzung, damit die Ampel umschaltet.
+Ziel jeder Aufgabe: eine bestimmte Zahl an Fahrzeugen sicher durchlassen, ohne drei Unfälle und ohne dass das Stau-Meter voll wird.
+
+- Eine einzige Datei: `ampel/index.html`, über GitHub Pages erreichbar unter `…/case-rallye/ampel/`.
+- 8 Aufgaben mit wachsender Stadt (1 bis 9 Kreuzungen) plus Endlos-Modus (frei ab Aufgabe 4).
+- Verkehr: Autos, Fahrräder, Schulbus, Traktor, Eiswagen, Feuerwehr (Sirene) und Entenfamilien.
+- Ampelschaltung: Grün → Gelb → kurz alle Rot → Grün für die andere Richtung. Ein ⚠️ an der Kreuzung bedeutet,
+  dass gerade etwas Langsames darin ist. Wer dann umschaltet, riskiert einen Zusammenstoß.
+- Steuerung: Tippen/Klicken auf eine Kreuzung, am Computer auch Tasten 1 bis 9, Leertaste (eine Kreuzung), P/Esc für Pause.
+- Sterne und Rekord werden nur lokal im Browser gespeichert. Töne werden im Browser erzeugt, es gibt keine Downloads.
