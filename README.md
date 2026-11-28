@@ -55,8 +55,8 @@ Ziel jeder Aufgabe: eine bestimmte Zahl an Fahrzeugen sicher durchlassen, ohne d
 - Verkehr: Autos, Fahrräder, Schulbus, Traktor, Eiswagen, Feuerwehr (Sirene) und Entenfamilien.
 - Ampelschaltung: Grün → Gelb → kurz alle Rot → Grün für die andere Richtung. Ein ⚠️ an der Kreuzung bedeutet,
   dass gerade etwas Langsames darin ist. Wer dann umschaltet, riskiert einen Zusammenstoß.
-- Zwei Spielarten: **Selbst schalten** (Tippen auf die Kreuzung schaltet um) und **Ampel-Takt** (Ampeln schalten von allein
-  im festen Takt; Tippen auf eine Straße gibt ihr 2 s mehr Grün, die Ampel-Uhr auf der Kreuzung zeigt die Aufteilung,
+- Zwei Spielarten: **Selbst schalten** (Tippen auf eine rote Ampel macht sie grün) und **Ampel-Takt** (Ampeln schalten von allein
+  im festen Takt; Tippen auf eine Ampel (oder Straße) gibt ihr 2 s mehr Grün, die Zahl neben der Ampel zeigt die Grünzeit,
   🌊-Knöpfe am Straßenrand schalten eine grüne Welle). 6 Takt-Aufgaben, ⏩ spielt bis zu 3× so schnell.
 - Stadt: Haupt- (2 Spuren je Richtung) und Nebenstraßen mit Namen; Stadion, Fabrik und Festplatz kündigen 12 s vorher an,
   wann viele Autos kommen (Countdown oben und am Ort, Pfeile in Fahrtrichtung). Autos zeigen ihr Ziel mit Fähnchen (⚽ 💼 🏠 ⭐).

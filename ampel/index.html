@@ -193,7 +193,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
     <div class="row">
       <button class="btn" id="btnPlay">Los geht's!</button>
     </div>
-    <p class="keys">Tipp: Tippe oder klicke auf eine Kreuzung. Am Computer gehen auch die Tasten 1 bis 9.</p>
+    <p class="keys">Tipp: Tippe auf eine rote Ampel, dann wird sie grün. Am Computer gehen auch die Tasten 1 bis 9.</p>
   </div>
 </div>
 
@@ -332,7 +332,7 @@ const DIRNAME = {E:'von links', W:'von rechts', S:'von oben', N:'von unten'};
 /* Aufgaben (Level). h/v = Lage der Straßen als Anteil der Spielfeldgröße. */
 const LEVELS = [
   { name:'Die erste Ampel', h:[{p:.52,lanes:2}], v:[.44], goal:25, rate:5, mix:{car:1}, hint:true, jamMul:.8,
-    intro:'Hallo, ich bin <b>Ampelino</b>! Hier ist eine Kreuzung. <b>Tippe auf die Kreuzung</b>, dann schaltet die Ampel um. Gib den wartenden Autos Grün, damit kein Stau entsteht.' },
+    intro:'Hallo, ich bin <b>Ampelino</b>! Hier ist eine Kreuzung. <b>Tippe auf eine rote Ampel</b>, dann wird sie grün und die andere Richtung bekommt Rot. Gib den wartenden Autos Grün, damit kein Stau entsteht.' },
   { name:'Klingeling!', h:[.5], v:[.42], goal:35, rate:4.5, mix:{car:3, bike:1.2}, jamMul:.9,
     intro:'Heute sind auch <b>Fahrräder</b> unterwegs. Die sind langsam! Schalte erst um, wenn die Kreuzung frei ist, sonst macht es <b>BUMS</b>.' },
   { name:'Zwei Kreuzungen', h:[{p:.5,lanes:2}], v:[.26,.66], goal:55, rate:5, mix:{car:5, bike:1, bus:1},
@@ -369,11 +369,11 @@ const ENDLESS = { name:'Endlos-Stadt', h:[.3,{p:.68,lanes:2}], v:[.22,{p:.5,lane
 const TAKT_TOTAL = 12;   // Grünzeit beider Richtungen zusammen (Sekunden)
 const TAKT_LEVELS = [
   { takt:true, name:'Falsch eingestellt!', h:[.5], v:[.5], goal:30, rate:3.6, mix:{car:1}, dirW:{E:.7,W:.7,S:1.7,N:1.7}, prog:{gH:10, gV:2}, taktHint:'v', icons:'🚗 ⏱️',
-    intro:'Diese Ampel schaltet von ganz allein, wie in echt. Aber sie ist falsch eingestellt: Links-rechts hat ganz lange Grün, oben-unten nur ganz kurz. <b>Tippe auf die Straße</b>, die mehr Grün braucht. Die <b>Ampel-Uhr</b> in der Mitte zeigt dir, wem die Kreuzung wie lange gehört: <b style="color:#2f7fd6">blau ↔</b> und <b style="color:#e07b12">orange ↕</b>.' },
+    intro:'Diese Ampel schaltet von ganz allein, wie in echt. Aber sie ist falsch eingestellt: Links-rechts hat ganz lange Grün, oben-unten nur ganz kurz. <b>Tippe auf eine Ampel</b>, die länger Grün haben soll. Jeder Tipp gibt ihr 2 Sekunden mehr. Die Zahl neben der Ampel zeigt dir, wie lange sie grün ist.' },
   { takt:true, name:'Die Hauptstraße', h:[{p:.5,lanes:2}], v:[.44], goal:40, rate:4.4, mix:{car:4, bike:1}, dirW:{E:2.6,W:2.6,S:.6,N:.6}, prog:{gH:2, gV:10}, icons:'🚗 🚲 ⏱️',
-    intro:'Auf der Hauptstraße links-rechts fahren viel mehr Autos als oben-unten. Tippe auf die Hauptstraße, damit sie <b>mehr Grün</b> bekommt. Mit <b>⏩</b> oben rechts geht alles schneller, dann siehst du sofort, ob es klappt.' },
+    intro:'Auf der Hauptstraße links-rechts fahren viel mehr Autos als oben-unten. Tippe auf eine Ampel der Hauptstraße, damit sie <b>mehr Grün</b> bekommt. Mit <b>⏩</b> oben rechts geht alles schneller, dann siehst du sofort, ob es klappt.' },
   { takt:true, name:'Zwei Ampeln, ein Plan', h:[{p:.48,lanes:2}], v:[.28,.68], goal:55, rate:5.4, mix:{car:5, bike:1, bus:1}, dirW:{E:2.2,W:2.2,S:.8,N:.8}, prog:{gH:2, gV:10}, icons:'🚗 🚌 ⏱️',
-    intro:'Jetzt sind es zwei Ampeln, und beide sind falsch eingestellt. Jede Kreuzung hat ihre eigene Uhr. Tippe an <b>jeder Kreuzung</b> auf die Straße, die mehr Grün braucht.' },
+    intro:'Jetzt sind es zwei Ampeln, und beide sind falsch eingestellt. Jede Kreuzung hat ihre eigenen Zeiten. Tippe an <b>jeder Kreuzung</b> auf die Ampel, die mehr Grün braucht.' },
   { takt:true, name:'Grüne Welle', h:[.5], v:[.2,.5,.8], goal:50, rate:5.2, mix:{car:1}, dirW:{E:3,W:.25,S:.45,N:.45}, prog:{gH:8, gV:4}, wave:'E', waveButtons:true, icons:'🚗 🌊',
     intro:'Fast alle Autos fahren von links nach rechts, aber sie müssen an jeder Ampel anhalten. Am Rand der Straßen gibt es <b>🌊-Knöpfe</b>. Tippst du einen an, werden die Ampeln dieser Straße nacheinander grün, genau dann, wenn die Autos ankommen. Das heißt <b>grüne Welle</b>. Welchen Knopf brauchst du?' },
   { takt:true, name:'Feierabend!', h:[.3,.72], v:[.3,.7], spots:[{type:'factory', axis:'v', road:0, side:-1}], specials:[{t:32, spot:0, kind:'out', n:12}], goal:90, rate:8.5, mix:{car:6, bike:1, bus:1}, dirW:{E:2.4,W:2.4,S:.6,N:.6}, prog:{gH:10, gV:2},
@@ -614,6 +614,17 @@ function upcoming(){
 function compassOf(v){ return v.axis==='h' ? (v.dir>0?'E':'W') : (v.dir>0?'S':'N'); }
 function wavePct(){ return G.waveTotal ? Math.round(100*G.waveGood/G.waveTotal) : 0; }
 
+/* Ampel angetippt: Selbst schalten = diese Ampel wird grün; Takt = diese Richtung bekommt mehr Grün */
+function tapHead(I, axis, k){
+  I.tapHead = k; I.tapT = 1;
+  if (G.takt){ taktTap(I, axis); return; }
+  if (I.g === axis && I.redT <= 0){
+    if (I.yellowT <= 0){ toast('Diese Ampel ist schon grün! Tippe auf eine <b>rote</b> Ampel.', 2.2); Snd.tone(330,.1,'sine',.05); }
+    return;
+  }
+  if (I.yellowT > 0 || I.redT > 0) return;   // schaltet gerade schon
+  switchLight(I);
+}
 function switchLight(I){
   if (!G || G.over || G.paused) return;
   if (I.yellowT > 0 || I.redT > 0) return;
@@ -688,7 +699,7 @@ function update(dt){
     if (G.takt){ I.blockT = Math.max(0, I.blockT - dt); I.flashT = Math.max(0, I.flashT - dt); stepProgram(I, dt); }
     else if (I.yellowT > 0){ I.yellowT -= dt; if (I.yellowT <= 0){ I.yellowT = 0; I.redT = ALLRED; I.g = I.g==='h'?'v':'h'; } }
     else if (I.redT > 0){ I.redT = Math.max(0, I.redT - dt); }
-    I.pulse = Math.max(0, I.pulse - dt*2);
+    I.pulse = Math.max(0, I.pulse - dt*2); I.tapT = Math.max(0, (I.tapT||0) - dt*1.6);
     I.warn = false; I.occ.h = I.occ.v = false;
   }
   for (const v of G.veh){
@@ -941,6 +952,7 @@ function makeScenery(){
     for (const r of G.roads.h) if (Math.abs(y-r.pos) < r.hw + SIDEWALK + 10 + rad) return false;
     for (const r of G.roads.v) if (Math.abs(x-r.pos) < r.hw + SIDEWALK + 10 + rad) return false;
     for (const sp of G.spots) if (Math.abs(x-sp.x) < sp.w/2 + rad + 8 && Math.abs(y-sp.y) < sp.h/2 + rad + 8) return false;
+    for (const I of G.ints.flat()) if (Math.abs(x-I.x) < I.hwV + STOP_GAP + 44 + rad && Math.abs(y-I.y) < I.hwH + STOP_GAP + 44 + rad) return false;
     for (const b of (G.waveBtns||[])) if (Math.hypot(x-b.x, y-b.y) < rad + 34) return false;
     if (x < rad+6 || y < rad+6 || x > G.W-rad-6 || y > G.H-rad-6) return false;
     for (const it of items) if (Math.hypot(it.x-x, it.y-y) < it.rad + rad + 6) return false;
@@ -1164,18 +1176,19 @@ function draw(){
   // Hinweis-Hand im Takt: auf die Straße tippen
   if (G.taktHint && G.taktTaps === 0 && G.running){
     const I = G.ints[0][0], b = Math.sin(G.t*5)*8;
-    const hx = G.taktHint==='v' ? I.x + 60 : I.x - stopD(I,'h') - 90, hy = G.taktHint==='v' ? I.y - stopD(I,'v') - 90 + b : I.y + 70 + b;
+    const hd = heads(I)[G.taktHint==='v' ? 2 : 0], hx = hd.x + 14, hy = hd.y + 22 + b;
     ctx.save(); ctx.translate(hx, hy); ctx.font = '700 20px Fredoka, sans-serif'; ctx.textAlign='center';
-    ctx.fillStyle='#fffaf0'; rr(ctx,-92,24,184,34,14); ctx.fill(); ctx.fillStyle='#233047'; ctx.fillText('Tippe auf die Straße!', 0, 47);
+    ctx.fillStyle='#fffaf0'; rr(ctx,-92,24,184,34,14); ctx.fill(); ctx.fillStyle='#233047'; ctx.fillText('Tippe auf die Ampel!', 0, 47);
     ctx.font = '44px sans-serif'; ctx.fillText('👆', -14, 18); ctx.restore();
   }
   // Hinweis-Hand im ersten Level
   if (!G.hintDone && G.running){
     const I = G.ints[0][0], b = Math.sin(G.t*5)*8;
-    ctx.save(); ctx.translate(I.x + 70, I.y + 70 + b);
+    const red = heads(I).find(h => lightFor(I, h.axis) === 'red') || heads(I)[0];
+    ctx.save(); ctx.translate(red.x + 14, red.y + 22 + b);
     ctx.font = '700 22px Fredoka, sans-serif'; ctx.textAlign='center';
-    ctx.fillStyle='#fffaf0'; rr(ctx,-64,24,128,34,14); ctx.fill();
-    ctx.fillStyle='#233047'; ctx.fillText('Tipp mich!', 0, 48);
+    ctx.fillStyle='#fffaf0'; rr(ctx,-100,24,200,34,14); ctx.fill();
+    ctx.fillStyle='#233047'; ctx.fillText('Tippe die rote Ampel!', 0, 48);
     ctx.font = '44px sans-serif'; ctx.fillText('👆', -14, 18);
     ctx.restore();
   }
@@ -1190,7 +1203,14 @@ function drawStopBars(I){
   ctx.fillStyle = sv; rr(ctx, I.x-hV+3, I.y-sV-9, hV-6, 7, 3); ctx.fill(); rr(ctx, I.x+3, I.y+sV+2, hV-6, 7, 3); ctx.fill();
   ctx.globalAlpha = 1;
 }
-function drawHead(x, y, st){
+/* Die vier Ampeln einer Kreuzung (zum Zeichnen und Antippen) */
+function heads(I){
+  const sH = stopD(I,'h'), sV = stopD(I,'v');
+  return [{x:I.x-sH-16, y:I.y+I.hwH+36, axis:'h'}, {x:I.x+sH+16, y:I.y-I.hwH-36, axis:'h'},
+          {x:I.x-I.hwV-26, y:I.y-sV-20, axis:'v'}, {x:I.x+I.hwV+26, y:I.y+sV+20, axis:'v'}];
+}
+function drawHead(x, y, st, big=1.4){
+  ctx.save(); ctx.translate(x, y); ctx.scale(big, big); x = 0; y = 0;
   ctx.fillStyle='rgba(0,0,0,.22)'; rr(ctx, x-8+3, y-21+4, 16, 42, 6); ctx.fill();
   ctx.fillStyle='#2f3a4a'; rr(ctx, x-8, y-21, 16, 42, 6); ctx.fill();
   const lamps = [['red','#ff4d4d',-12],['yellow','#ffd23f',0],['green','#2ecc71',12]];
@@ -1200,6 +1220,7 @@ function drawHead(x, y, st){
     ctx.fillStyle = on ? col : '#4a5568'; ctx.beginPath(); ctx.arc(x, y+dy, 4.6, 0, 7); ctx.fill();
     if (on){ ctx.fillStyle='rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(x-1.5, y+dy-1.5, 1.5, 0, 7); ctx.fill(); }
   }
+  ctx.restore();
 }
 /* Ampel-Uhr: blau = Zeit für links-rechts, orange = Zeit für oben-unten, Zeiger läuft mit */
 function drawDial(I){
@@ -1264,12 +1285,21 @@ function drawWaveBtns(){
 
 function drawLights(I){
   const sh = lightFor(I,'h'), sv = lightFor(I,'v');
-  const sH = stopD(I,'h'), sV = stopD(I,'v');
-  drawHead(I.x-sH-12, I.y+I.hwH+28, sh);
-  drawHead(I.x+sH+12, I.y-I.hwH-28, sh);
-  drawHead(I.x-I.hwV-20, I.y-sV-14, sv);
-  drawHead(I.x+I.hwV+20, I.y+sV+14, sv);
-  if (G.takt){ drawDial(I); return; }
+  const hs = heads(I);
+  hs.forEach((h, k) => {
+    const st = h.axis==='h' ? sh : sv;
+    if (I.tapHead === k && I.tapT > 0){ ctx.globalAlpha = Math.min(1, I.tapT*2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(h.x, h.y, 34 + (1-I.tapT)*10, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    drawHead(h.x, h.y, st);
+    // Takt: Grünzeit klein neben der Ampel
+    if (G.takt && (k===0 || k===2)){
+      const sec = (h.axis==='h' ? I.prog.gH : I.prog.gV) + ' s', bx = h.x + 44, by = h.y;
+      ctx.font = '700 19px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(sec).width + 22;
+      ctx.fillStyle = '#fffaf0'; rr(ctx, bx - w/2 + 6, by - 15, w, 30, 15); ctx.fill(); ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(bx - w/2 + 16, by, 4.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#233047'; ctx.fillText(sec, bx + 10, by + 1); ctx.textBaseline = 'alphabetic';
+    }
+  });
   // Knopf in der Mitte: zeigt, wer gerade fahren darf
   const busy = I.yellowT > 0 || I.redT > 0;
   const r = 21 + I.pulse*8;
@@ -1286,10 +1316,6 @@ function drawLights(I){
     ctx.lineTo(6,7); ctx.lineTo(6,3); ctx.lineTo(-6,3); ctx.lineTo(-6,7); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
-  if (G.takt && I.left > 0){
-    ctx.strokeStyle = '#1fae5b'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(I.x, I.y, r + 7, -Math.PI/2, -Math.PI/2 + Math.PI*2*(I.left/I.segDur)); ctx.stroke();
-  }
   if (I.warn && !G.takt){
     const s = 1 + Math.sin(G.t*10)*.1;
     ctx.save(); ctx.translate(I.x - r + 2, I.y - r + 2); ctx.scale(s,s);
@@ -1526,7 +1552,7 @@ function unlocked(set, i){ return i === 0 || (starTable(set)[i-1]||0) > 0; }
 function buildLevels(){
   $('tabM').setAttribute('aria-pressed', String(mode==='m')); $('tabT').setAttribute('aria-pressed', String(mode==='t'));
   $('modeHint').innerHTML = mode==='m' ? 'Du schaltest jede Ampel selbst um, mit einem Tipp auf die Kreuzung.'
-    : 'Die Ampeln schalten <b>von allein im Takt</b>, wie in echt. Tippe auf eine Straße, dann bekommt sie länger Grün.';
+    : 'Die Ampeln schalten <b>von allein im Takt</b>, wie in echt. Tippe auf eine Ampel, dann bleibt sie länger grün.';
   const g = $('lvlGrid'); g.innerHTML = '';
   const list = mode==='t' ? TAKT_LEVELS : LEVELS, tbl = starTable(mode);
   list.forEach((L, i) => {
@@ -1578,7 +1604,7 @@ function begin(){
   startLevel(pendingLevel);
   show(null);
   fit();
-  toast(G.L.endless ? 'Los geht\'s! Wie weit kommst du?' : G.takt ? '⏱️ Tippe auf eine Straße: Dort wird es dann länger Grün.' : '🎯 Lass ' + G.goal + ' Fahrzeuge sicher durch!', G.takt ? 4.5 : 3);
+  toast(G.L.endless ? 'Los geht\'s! Wie weit kommst du?' : G.takt ? '⏱️ Tippe auf eine Ampel: Sie wird dann länger grün.' : '🎯 Lass ' + G.goal + ' Fahrzeuge sicher durch!', G.takt ? 4.5 : 3);
 }
 function endLevel(win, reason){
   if (G.over) return;
@@ -1631,11 +1657,15 @@ C.addEventListener('pointerdown', e => {
   const wx = (e.clientX - offX)/scale, wy = (e.clientY - offY)/scale;
   let best = null, bd = 1e9;
   for (const row of G.ints) for (const I of row){ const d = Math.hypot(I.x-wx, I.y-wy); if (d < bd){ bd = d; best = I; } }
+  if (G.takt) for (const b of G.waveBtns) if (Math.hypot(b.x-wx, b.y-wy) < 36){ tapWave(b); return; }
+  // Ampel direkt antippen
+  let hb = null, hd = 40;
+  for (const I of G.ints.flat()) heads(I).forEach((h, k) => { const d = Math.hypot(h.x-wx, (h.y-wy)*.8); if (d < hd){ hd = d; hb = {I, h, k}; } });
+  if (hb){ tapHead(hb.I, hb.h.axis, hb.k); return; }
   if (G.takt){
-    for (const b of G.waveBtns) if (Math.hypot(b.x-wx, b.y-wy) < 36){ tapWave(b); return; }
     if (best && bd < 230){
       const dx = Math.abs(wx-best.x), dy = Math.abs(wy-best.y);
-      if (Math.max(dx,dy) < 30){ toast('Tippe auf eine <b>Straße</b>, nicht in die Mitte. Diese Straße bekommt dann mehr Grün.', 2.8); return; }
+      if (Math.max(dx,dy) < 30){ toast('Tippe auf eine <b>Ampel</b> oder eine <b>Straße</b>. Dort wird es dann länger Grün.', 2.8); return; }
       taktTap(best, dx > dy ? 'h' : 'v');
     }
     return;
