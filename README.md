@@ -55,8 +55,8 @@ Ziel jeder Aufgabe: eine bestimmte Zahl an Fahrzeugen sicher durchlassen, ohne d
 - Verkehr: Autos, Fahrräder, Schulbus, Traktor, Eiswagen, Feuerwehr (Sirene) und Entenfamilien.
 - Ampelschaltung: Grün → Gelb → kurz alle Rot → Grün für die andere Richtung. Ein ⚠️ an der Kreuzung bedeutet,
   dass gerade etwas Langsames darin ist. Wer dann umschaltet, riskiert einen Zusammenstoß.
-- Zwei Spielarten: **Selbst schalten** (Tippen schaltet um) und **Ampel-Takt** (Ampeln schalten von allein im festen Takt;
-  man stellt pro Ampel die Grünzeit für ↔ und ↕ ein und für grüne Wellen den Versatz zu Ampel 1). 6 eigene Takt-Aufgaben,
-  u. a. grüne Welle und Feierabend-Verkehr, der die Hauptrichtung wechselt. ⏩ spielt bis zu 3× so schnell.
+- Zwei Spielarten: **Selbst schalten** (Tippen auf die Kreuzung schaltet um) und **Ampel-Takt** (Ampeln schalten von allein
+  im festen Takt; Tippen auf eine Straße gibt ihr 2 s mehr Grün, die Ampel-Uhr auf der Kreuzung zeigt die Aufteilung,
+  🌊-Knöpfe am Straßenrand schalten eine grüne Welle). 6 Takt-Aufgaben, ⏩ spielt bis zu 3× so schnell.
 - Steuerung: Tippen/Klicken auf eine Kreuzung, am Computer auch Tasten 1 bis 9, Leertaste (eine Kreuzung), P/Esc für Pause.
 - Sterne und Rekord werden nur lokal im Browser gespeichert. Töne werden im Browser erzeugt, es gibt keine Downloads.

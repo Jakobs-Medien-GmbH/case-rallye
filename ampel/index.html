@@ -143,30 +143,8 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
 .modehint{margin:0;background:var(--paper);border-radius:16px;padding:8px 16px;font-size:16px;max-width:60ch;text-align:center}
 .lvl.takt .sign{border-color:var(--sky-deep)}
 
-/* takt panel */
-.sheet{position:fixed;z-index:7;background:var(--paper);border-radius:24px;box-shadow:0 8px 0 rgba(35,48,71,.22),0 10px 30px rgba(35,48,71,.2);
-  padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;
-  right:max(12px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 70px);width:min(350px,calc(100vw - 24px))}
-.sheetHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.sheetHead h3{margin:0;font-family:var(--display);font-weight:700;font-size:24px}
-.iconbtn.sm{width:40px;height:40px;font-size:18px;background:#efe6d2}
-#tkBar{width:100%;height:44px;display:block}
-.tkInfo{margin:-4px 0 0;font-size:14px;color:#55627a;text-align:center}
-.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f6eedb;border-radius:16px;padding:8px 8px 8px 12px}
-.srow .lab{font-weight:800;font-size:15px;line-height:1.2;min-width:0}
-.srow .dir{font-family:var(--display);font-size:22px;color:#1fae5b;margin-right:4px}
-.step{display:flex;align-items:center;gap:6px;flex:none}
-.stepb{width:48px;height:48px;border-radius:50%;border:0;background:var(--sky-deep);color:#fff;font-family:var(--display);font-weight:700;font-size:28px;line-height:1;
-  box-shadow:0 4px 0 #2366a8;cursor:pointer;display:grid;place-items:center}
-.stepb:active{transform:translateY(3px);box-shadow:0 1px 0 #2366a8}
-.stepb:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
-.step .val{min-width:52px;text-align:center;font-family:var(--display);font-weight:700;font-size:22px}
-.tkNote{margin:0;font-size:14px;color:#55627a}
-#tkAll{font-size:17px;padding:10px 14px}
-@media (orientation:landscape) and (min-width:601px){ body.panel-open #toast{left:calc((100vw - 370px)/2);max-width:calc(100vw - 420px)} }
-@media (orientation:portrait), (max-width:600px){
-  .sheet{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto}
-}
+
+
 @media (max-width:700px){
   #hudName{display:none}
   #hudJam{width:120px}
@@ -201,19 +179,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(48px,11vw,104px);l
   <button class="iconbtn" id="btnSound" aria-label="Ton an oder aus">🔊</button>
 </div>
 
-<div id="taktPanel" class="sheet" hidden role="dialog" aria-label="Ampel einstellen">
-  <div class="sheetHead"><h3 id="tkTitle">Ampel 1</h3><button class="iconbtn sm" id="tkClose" aria-label="Schließen">✕</button></div>
-  <canvas id="tkBar" aria-hidden="true"></canvas>
-  <p class="tkInfo" id="tkCycle"></p>
-  <div class="srow"><span class="lab"><b class="dir">↔</b>Grün für links und rechts</span>
-    <div class="step"><button class="stepb" data-k="gH" data-d="-1" aria-label="Weniger Grün links und rechts">−</button><span class="val num" id="tkH">6 s</span><button class="stepb" data-k="gH" data-d="1" aria-label="Mehr Grün links und rechts">+</button></div></div>
-  <div class="srow"><span class="lab"><b class="dir">↕</b>Grün für oben und unten</span>
-    <div class="step"><button class="stepb" data-k="gV" data-d="-1" aria-label="Weniger Grün oben und unten">−</button><span class="val num" id="tkV">6 s</span><button class="stepb" data-k="gV" data-d="1" aria-label="Mehr Grün oben und unten">+</button></div></div>
-  <div class="srow" id="tkOffRow"><span class="lab"><b class="dir">🌊</b><span id="tkOffLab">Wird später grün als Ampel 1</span></span>
-    <div class="step" id="tkOffStep"><button class="stepb" data-k="off" data-d="-1" aria-label="Früher grün">−</button><span class="val num" id="tkOff">0 s</span><button class="stepb" data-k="off" data-d="1" aria-label="Später grün">+</button></div></div>
-  <p class="tkNote" id="tkOffNote" hidden>Das ist die erste Ampel. Bei den anderen stellst du ein, wie viel später sie grün werden.</p>
-  <button class="btn small yellow" id="tkAll">Gleiche Zeiten für alle Ampeln</button>
-</div>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <!-- Title -->
@@ -377,21 +343,22 @@ const ENDLESS = { name:'Endlos-Stadt', h:[.33,.67], v:[.24,.5,.76], goal:Infinit
 
 /* Takt-Aufgaben: Ampeln schalten von selbst, man stellt die Grünzeiten ein.
    dirW = wie viel Verkehr aus welcher Richtung kommt, prog = Startzeiten (absichtlich nicht optimal). */
+const TAKT_TOTAL = 12;   // Grünzeit beider Richtungen zusammen (Sekunden)
 const TAKT_LEVELS = [
-  { takt:true, name:'Falsch eingestellt!', h:[.5], v:[.5], goal:30, rate:4.2, mix:{car:1}, dirW:{E:1,W:1,S:1,N:1}, prog:{gH:22, gV:2}, icons:'🚗 ⏱️',
-    intro:'Oh je, diese Ampel ist falsch eingestellt: Links und rechts ist ganz lange Grün, oben und unten nur ganz kurz. <b>Tippe auf die Ampel</b> und stelle mit <b>+</b> und <b>−</b> ein, wie lange jede Richtung Grün hat. Die Ampel schaltet dann von ganz allein, wie in echt.' },
-  { takt:true, name:'Die Hauptstraße', h:[.5], v:[.5], goal:40, rate:4.4, mix:{car:4, bike:1}, dirW:{E:2.6,W:2.6,S:.6,N:.6}, prog:{gH:4, gV:12}, icons:'🚗 🚲 ⏱️',
-    intro:'Auf der Hauptstraße links-rechts fahren viel mehr Autos als oben-unten. Gib der <b>Hauptstraße mehr Grün</b> und der Nebenstraße weniger. Mit <b>⏩</b> oben rechts geht alles schneller, dann siehst du sofort, ob es klappt.' },
-  { takt:true, name:'Zwei Ampeln, ein Plan', h:[.5], v:[.33,.67], goal:55, rate:4.8, mix:{car:5, bike:1, bus:1}, dirW:{E:2.2,W:2.2,S:.8,N:.8}, prog:{gH:4, gV:10}, icons:'🚗 🚌 ⏱️',
-    intro:'Zwei Ampeln an der Hauptstraße, beide falsch eingestellt. Stelle die erste gut ein und drücke dann <b>„Gleiche Zeiten für alle Ampeln“</b>.' },
-  { takt:true, name:'Grüne Welle', h:[.5], v:[.2,.5,.8], goal:50, rate:5.2, mix:{car:1}, dirW:{E:3,W:.25,S:.45,N:.45}, prog:{gH:9, gV:4}, wave:'E', offsets:true, icons:'🚗 🌊',
-    intro:'Fast alle Autos fahren von links nach rechts. Baue eine <b>grüne Welle</b>: Die Autos sollen an keiner Ampel anhalten müssen! Stelle bei Ampel 2 und 3 ein, <b>wie viel später</b> sie grün werden. Tipp: Ein Auto braucht ungefähr 3 bis 4 Sekunden von einer Ampel zur nächsten.' },
-  { takt:true, name:'Feierabend!', h:[.33,.67], v:[.33,.67], goal:95, rate:6.5, mix:{car:6, bike:1, bus:1}, dirW:{E:2.4,W:2.4,S:.6,N:.6}, prog:{gH:14, gV:3},
+  { takt:true, name:'Falsch eingestellt!', h:[.5], v:[.5], goal:30, rate:3.6, mix:{car:1}, dirW:{E:.7,W:.7,S:1.7,N:1.7}, prog:{gH:10, gV:2}, taktHint:'v', icons:'🚗 ⏱️',
+    intro:'Diese Ampel schaltet von ganz allein, wie in echt. Aber sie ist falsch eingestellt: Links-rechts hat ganz lange Grün, oben-unten nur ganz kurz. <b>Tippe auf die Straße</b>, die mehr Grün braucht. Die <b>Ampel-Uhr</b> in der Mitte zeigt dir, wem die Kreuzung wie lange gehört: <b style="color:#2f7fd6">blau ↔</b> und <b style="color:#e07b12">orange ↕</b>.' },
+  { takt:true, name:'Die Hauptstraße', h:[.5], v:[.5], goal:40, rate:4.4, mix:{car:4, bike:1}, dirW:{E:2.6,W:2.6,S:.6,N:.6}, prog:{gH:2, gV:10}, icons:'🚗 🚲 ⏱️',
+    intro:'Auf der Hauptstraße links-rechts fahren viel mehr Autos als oben-unten. Tippe auf die Hauptstraße, damit sie <b>mehr Grün</b> bekommt. Mit <b>⏩</b> oben rechts geht alles schneller, dann siehst du sofort, ob es klappt.' },
+  { takt:true, name:'Zwei Ampeln, ein Plan', h:[.5], v:[.33,.67], goal:55, rate:5.4, mix:{car:5, bike:1, bus:1}, dirW:{E:2.2,W:2.2,S:.8,N:.8}, prog:{gH:2, gV:10}, icons:'🚗 🚌 ⏱️',
+    intro:'Jetzt sind es zwei Ampeln, und beide sind falsch eingestellt. Jede Kreuzung hat ihre eigene Uhr. Tippe an <b>jeder Kreuzung</b> auf die Straße, die mehr Grün braucht.' },
+  { takt:true, name:'Grüne Welle', h:[.5], v:[.2,.5,.8], goal:50, rate:5.2, mix:{car:1}, dirW:{E:3,W:.25,S:.45,N:.45}, prog:{gH:8, gV:4}, wave:'E', waveButtons:true, icons:'🚗 🌊',
+    intro:'Fast alle Autos fahren von links nach rechts, aber sie müssen an jeder Ampel anhalten. Am Rand der Straßen gibt es <b>🌊-Knöpfe</b>. Tippst du einen an, werden die Ampeln dieser Straße nacheinander grün, genau dann, wenn die Autos ankommen. Das heißt <b>grüne Welle</b>. Welchen Knopf brauchst du?' },
+  { takt:true, name:'Feierabend!', h:[.33,.67], v:[.33,.67], goal:90, rate:8.5, mix:{car:6, bike:1, bus:1}, dirW:{E:2.4,W:2.4,S:.6,N:.6}, prog:{gH:10, gV:2},
     phases:[{t:32, dirW:{E:.5,W:.5,S:2.8,N:2.8}}], icons:'🚗 🚌 🕔',
-    intro:'Am Morgen fahren alle von links und rechts in die Stadt. Aber Achtung: Später kommt der <b>Feierabend-Verkehr</b> aus einer anderen Richtung. Dann musst du die Ampeln schnell neu einstellen!' },
-  { takt:true, name:'Stadt-Planer', h:[.33,.67], v:[.24,.5,.76], goal:110, rate:8, jamMul:.8, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.4}, dirW:{E:2,W:2,S:1,N:1}, prog:{gH:15, gV:15}, offsets:true,
-    events:[{t:25,type:'fire'},{t:60,type:'ducks'},{t:95,type:'fire'}], icons:'🚗 🚌 🚒 🦆 ⏱️',
-    intro:'Die ganze Stadt gehört dir: <b>sechs Ampeln</b>, die alle von selbst schalten. Finde die besten Zeiten. Du kannst auch grüne Wellen bauen!' },
+    intro:'Am Morgen fahren alle von links und rechts in die Stadt. Aber Achtung: Später kommt der <b>Feierabend-Verkehr</b> aus einer anderen Richtung. Dann musst du an allen Kreuzungen umstellen!' },
+  { takt:true, name:'Stadt-Planer', h:[.33,.67], v:[.24,.5,.76], goal:110, rate:9.5, jamMul:.8, mix:{car:7, bike:1.5, bus:1.2, tractor:.5, ice:.4}, dirW:{E:2,W:2,S:1,N:1}, prog:{gH:2, gV:10}, waveButtons:true,
+    events:[{t:25,type:'fire'},{t:60,type:'ducks'},{t:95,type:'fire'}], icons:'🚗 🚌 🚒 🦆 🌊',
+    intro:'Die ganze Stadt gehört dir: <b>sechs Ampeln</b>, die alle von selbst schalten. Verteile das Grün klug und baue eine grüne Welle, wo sie am meisten hilft!' },
 ];
 
 /* =========================================================
@@ -521,10 +488,16 @@ function startLevel(index){
   G.dirW = trW(L.dirW || {E:1,W:1,S:1,N:1});
   G.phases = (L.phases||[]).map(ph => ({t:ph.t, dirW:trW(ph.dirW), done:false}));
   G.greenWave = L.wave ? tr(L.wave) : null; G.waveGood = 0; G.waveTotal = 0;
+  G.waveSel = null; G.taktTaps = 0; G.taktHint = L.taktHint ? (flip ? (L.taktHint==='h'?'v':'h') : L.taktHint) : null;
+  G.waveBtns = [];
+  if (L.waveButtons){
+    G.hR.forEach((Y,i)=>{ if (G.vR.length > 1){ G.waveBtns.push({axis:'h', road:i, dir:1, x:46, y:Y+R+SIDEWALK+22}, {axis:'h', road:i, dir:-1, x:G.W-46, y:Y-R-SIDEWALK-22}); } });
+    G.vR.forEach((X,j)=>{ if (G.hR.length > 1){ G.waveBtns.push({axis:'v', road:j, dir:1, x:X-R-SIDEWALK-22, y:46}, {axis:'v', road:j, dir:-1, x:X+R+SIDEWALK+22, y:G.H-46}); } });
+  }
   const P0 = L.prog || {gH:6, gV:6};
   for (const I of G.ints.flat()){
     I.prog = {gH: flip ? P0.gV : P0.gH, gV: flip ? P0.gH : P0.gV};
-    I.seg = 0; I.segT = 0; I.segDur = 1; I.left = 0; I.blockT = 0; I.occ = {h:false, v:false};
+    I.seg = 0; I.segT = 0; I.segDur = 1; I.left = 0; I.blockT = 0; I.occ = {h:false, v:false}; I.flash = null; I.flashT = 0;
     if (G.takt) stepProgram(I, 0);
   }
   // Zufahrten
@@ -642,7 +615,7 @@ function update(dt){
 
   // Ampeln
   for (const row of G.ints) for (const I of row){
-    if (G.takt){ I.blockT = Math.max(0, I.blockT - dt); stepProgram(I, dt); }
+    if (G.takt){ I.blockT = Math.max(0, I.blockT - dt); I.flashT = Math.max(0, I.flashT - dt); stepProgram(I, dt); }
     else if (I.yellowT > 0){ I.yellowT -= dt; if (I.yellowT <= 0){ I.yellowT = 0; I.redT = ALLRED; I.g = I.g==='h'?'v':'h'; } }
     else if (I.redT > 0){ I.redT = Math.max(0, I.redT - dt); }
     I.pulse = Math.max(0, I.pulse - dt*2);
@@ -1026,11 +999,12 @@ function draw(){
   ctx.drawImage(bg, 0, 0, G.W, G.H);
 
   // Haltebalken in Ampelfarbe
-  for (const row of G.ints) for (const I of row) drawStopBars(I);
+  for (const row of G.ints) for (const I of row){ drawStopBars(I); if (G.takt) drawFlash(I); }
   // Fahrzeuge
   for (const v of G.veh) drawVehicle(v);
   // Ampeln + Knöpfe
   for (const row of G.ints) for (const I of row) drawLights(I);
+  if (G.takt) drawWaveBtns();
   // Effekte
   drawFx();
   // Warteschlangen am Rand
@@ -1040,6 +1014,14 @@ function draw(){
     for (const [dx,dy,r] of [[0,0,46],[40,8,38],[-38,10,34],[10,22,36]]){ ctx.beginPath(); ctx.arc(c.x+dx*c.s, c.y+dy*c.s, r*c.s, 0, 7); ctx.fill(); } }
   ctx.restore();
 
+  // Hinweis-Hand im Takt: auf die Straße tippen
+  if (G.taktHint && G.taktTaps === 0 && G.running){
+    const I = G.ints[0][0], b = Math.sin(G.t*5)*8;
+    const hx = G.taktHint==='v' ? I.x + 60 : I.x - STOP - 90, hy = G.taktHint==='v' ? I.y - STOP - 90 + b : I.y + 70 + b;
+    ctx.save(); ctx.translate(hx, hy); ctx.font = '700 20px Fredoka, sans-serif'; ctx.textAlign='center';
+    ctx.fillStyle='#fffaf0'; rr(ctx,-92,24,184,34,14); ctx.fill(); ctx.fillStyle='#233047'; ctx.fillText('Tippe auf die Straße!', 0, 47);
+    ctx.font = '44px sans-serif'; ctx.fillText('👆', -14, 18); ctx.restore();
+  }
   // Hinweis-Hand im ersten Level
   if (!G.hintDone && G.running){
     const I = G.ints[0][0], b = Math.sin(G.t*5)*8;
@@ -1071,12 +1053,73 @@ function drawHead(x, y, st){
     if (on){ ctx.fillStyle='rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(x-1.5, y+dy-1.5, 1.5, 0, 7); ctx.fill(); }
   }
 }
+/* Ampel-Uhr: blau = Zeit für links-rechts, orange = Zeit für oben-unten, Zeiger läuft mit */
+function drawDial(I){
+  const d = segs(I), tot = d.reduce((a,b)=>a+b,0), r = 31 + I.pulse*5;
+  const cols = [COL_H,'#ffd23f','#ff6b6b',COL_V,'#ffd23f','#ff6b6b'];
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(I.x+2, I.y+3, r+4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.arc(I.x, I.y, r+4, 0, 7); ctx.fill();
+  let a = -Math.PI/2;
+  for (let k=0;k<6;k++){
+    const sw = d[k]/tot*Math.PI*2, act = k===I.seg;
+    ctx.fillStyle = cols[k]; ctx.globalAlpha = act ? 1 : (k===0||k===3 ? .55 : .8);
+    ctx.beginPath(); ctx.moveTo(I.x, I.y); ctx.arc(I.x, I.y, act ? r+2 : r, a, a+sw); ctx.closePath(); ctx.fill();
+    if ((k===0||k===3) && sw > .5){
+      const m = a + sw/2, tx = I.x + Math.cos(m)*r*.58, ty = I.y + Math.sin(m)*r*.58;
+      ctx.globalAlpha = 1; ctx.save(); ctx.translate(tx, ty); if (k===3) ctx.rotate(Math.PI/2);
+      ctx.fillStyle = '#fff'; const s2 = sw > 1.4 ? 1 : .75; ctx.scale(s2, s2);
+      ctx.beginPath(); ctx.moveTo(-10,0); ctx.lineTo(-4,-5); ctx.lineTo(-4,-2); ctx.lineTo(4,-2); ctx.lineTo(4,-5); ctx.lineTo(10,0);
+      ctx.lineTo(4,5); ctx.lineTo(4,2); ctx.lineTo(-4,2); ctx.lineTo(-4,5); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    a += sw;
+  }
+  ctx.globalAlpha = 1;
+  // Zeiger
+  const pa = -Math.PI/2 + phaseTime(I)/tot*Math.PI*2;
+  ctx.strokeStyle = '#233047'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(I.x, I.y); ctx.lineTo(I.x + Math.cos(pa)*(r+3), I.y + Math.sin(pa)*(r+3)); ctx.stroke();
+  ctx.fillStyle = '#233047'; ctx.beginPath(); ctx.arc(I.x, I.y, 4, 0, 7); ctx.fill();
+}
+/* Aufleuchten der Straßenarme, wenn man darauf tippt */
+function drawFlash(I){
+  if (!I.flash || I.flashT <= 0) return;
+  const a = Math.min(1, I.flashT), col = I.flash==='h' ? COL_H : COL_V;
+  const boxes = I.flash==='h' ? [[I.x-STOP-150, I.y-R-4, 150, R*2+8],[I.x+STOP, I.y-R-4, 150, R*2+8]] : [[I.x-R-4, I.y-STOP-150, R*2+8, 150],[I.x-R-4, I.y+STOP, R*2+8, 150]];
+  for (const [x,y,w,h] of boxes){
+    ctx.globalAlpha = a*.28; ctx.fillStyle = '#ffffff'; rr(ctx,x,y,w,h,12); ctx.fill();
+    ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawWaveBtns(){
+  for (const b of G.waveBtns){
+    const on = G.waveSel && G.waveSel.axis===b.axis && G.waveSel.road===b.road && G.waveSel.dir===b.dir;
+    if (on){ // Welle entlang der Fahrspur
+      const lat = laneLat(b.axis, b.road, b.dir), Lx = axisLen(b.axis);
+      ctx.save(); ctx.strokeStyle = 'rgba(77,171,247,.55)'; ctx.lineWidth = 8; ctx.setLineDash([22,16]); ctx.lineDashOffset = -G.t*60*b.dir;
+      ctx.beginPath(); if (b.axis==='h'){ ctx.moveTo(0, lat); ctx.lineTo(Lx, lat); } else { ctx.moveTo(lat, 0); ctx.lineTo(lat, Lx); } ctx.stroke(); ctx.restore();
+    }
+    const p = on ? 1 + Math.sin(G.t*6)*.06 : 1;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.scale(p,p);
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(2, 3, 22, 0, 7); ctx.fill();
+    ctx.fillStyle = on ? '#4dabf7' : '#fffaf0'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, 7); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#2f7fd6'; ctx.stroke();
+    ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🌊', 0, -1);
+    // Pfeil: Fahrtrichtung
+    const ang = b.axis==='h' ? (b.dir>0?0:Math.PI) : (b.dir>0?Math.PI/2:-Math.PI/2);
+    ctx.rotate(ang); ctx.translate(26, 0); ctx.fillStyle = '#2f7fd6';
+    ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-2,-7); ctx.lineTo(-2,7); ctx.closePath(); ctx.fill();
+    ctx.restore(); ctx.textBaseline = 'alphabetic';
+  }
+}
+
 function drawLights(I){
   const sh = lightFor(I,'h'), sv = lightFor(I,'v');
   drawHead(I.x-STOP-12, I.y+R+28, sh);
   drawHead(I.x+STOP+12, I.y-R-28, sh);
   drawHead(I.x-R-20, I.y-STOP-14, sv);
   drawHead(I.x+R+20, I.y+STOP+14, sv);
+  if (G.takt){ drawDial(I); return; }
   // Knopf in der Mitte: zeigt, wer gerade fahren darf
   const busy = I.yellowT > 0 || I.redT > 0;
   const r = 21 + I.pulse*8;
@@ -1096,10 +1139,6 @@ function drawLights(I){
   if (G.takt && I.left > 0){
     ctx.strokeStyle = '#1fae5b'; ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(I.x, I.y, r + 7, -Math.PI/2, -Math.PI/2 + Math.PI*2*(I.left/I.segDur)); ctx.stroke();
-  }
-  if (I === taktSel){
-    ctx.save(); ctx.setLineDash([10,8]); ctx.lineDashOffset = -G.t*30; ctx.strokeStyle = '#3b8fe0'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(I.x, I.y, R + 30, 0, 7); ctx.stroke(); ctx.restore();
   }
   if (I.warn && !G.takt){
     const s = 1 + Math.sin(G.t*10)*.1;
@@ -1256,6 +1295,8 @@ function drawFx(){
     else if (f.k==='star'){ const r = 26; ctx.save(); ctx.translate(f.x + Math.cos(f.a)*r, f.y - 20 + Math.sin(f.a)*r*.45); ctx.fillStyle='#ffd23f'; star5(ctx, 0, 0, 7, 3); ctx.fill(); ctx.restore(); }
     else if (f.k==='text'){ ctx.save(); ctx.translate(f.x, f.y); const s = 1 + Math.max(0, f.life - f.max + .25)*2; ctx.scale(s,s);
       ctx.font='700 30px Fredoka, sans-serif'; ctx.textAlign='center'; ctx.lineWidth=6; ctx.strokeStyle='#233047'; ctx.strokeText(f.txt,0,0); ctx.fillStyle='#ffd23f'; ctx.fillText(f.txt,0,0); ctx.restore(); }
+    else if (f.k==='plus'){ ctx.save(); ctx.translate(f.x, f.y - (f.max-f.life)*30); ctx.font='700 26px Fredoka, sans-serif'; ctx.textAlign='center';
+      ctx.lineWidth=6; ctx.strokeStyle='#fff'; ctx.strokeText(f.txt,0,0); ctx.fillStyle=f.col; ctx.fillText(f.txt,0,0); ctx.restore(); }
     else if (f.k==='note'){ ctx.fillStyle='#f15bb5'; ctx.font='700 16px sans-serif'; ctx.textAlign='center'; ctx.fillText('♪', f.x, f.y); }
   }
   ctx.globalAlpha = 1;
@@ -1294,7 +1335,7 @@ function unlocked(set, i){ return i === 0 || (starTable(set)[i-1]||0) > 0; }
 function buildLevels(){
   $('tabM').setAttribute('aria-pressed', String(mode==='m')); $('tabT').setAttribute('aria-pressed', String(mode==='t'));
   $('modeHint').innerHTML = mode==='m' ? 'Du schaltest jede Ampel selbst um, mit einem Tipp auf die Kreuzung.'
-    : 'Die Ampeln schalten <b>von allein im Takt</b>, wie in echt. Du stellst ein, wie lange jede Richtung Grün hat.';
+    : 'Die Ampeln schalten <b>von allein im Takt</b>, wie in echt. Tippe auf eine Straße, dann bekommt sie länger Grün.';
   const g = $('lvlGrid'); g.innerHTML = '';
   const list = mode==='t' ? TAKT_LEVELS : LEVELS, tbl = starTable(mode);
   list.forEach((L, i) => {
@@ -1329,7 +1370,7 @@ function openIntro(x){
   chips.push(`<span class="chip">🎯 ${L.endless ? 'So viele wie möglich' : L.goal + ' Fahrzeuge durchlassen'}</span>`);
   if (L.takt){
     chips.push(`<span class="chip">⏱️ Ampeln schalten von selbst</span>`);
-    chips.push(L.wave ? `<span class="chip">🌊 3 Sterne: 55 % ohne Anhalten</span>` : `<span class="chip">⭐ Wenig Stau = mehr Sterne</span>`);
+    chips.push(L.wave ? `<span class="chip">🌊 3 Sterne: 35 % ohne Anhalten</span>` : `<span class="chip">⭐ Wenig Stau = mehr Sterne</span>`);
   } else {
     chips.push(`<span class="chip">❤️ Keine 3 Unfälle</span>`);
     chips.push(`<span class="chip">😠 Stau-Meter nicht voll</span>`);
@@ -1346,14 +1387,14 @@ function begin(){
   startLevel(pendingLevel);
   show(null);
   fit();
-  toast(G.L.endless ? 'Los geht\'s! Wie weit kommst du?' : G.takt ? '⏱️ Tippe auf eine Ampel, um ihre Grünzeiten einzustellen.' : '🎯 Lass ' + G.goal + ' Fahrzeuge sicher durch!', G.takt ? 4.5 : 3);
+  toast(G.L.endless ? 'Los geht\'s! Wie weit kommst du?' : G.takt ? '⏱️ Tippe auf eine Straße: Dort wird es dann länger Grün.' : '🎯 Lass ' + G.goal + ' Fahrzeuge sicher durch!', G.takt ? 4.5 : 3);
 }
 function endLevel(win, reason){
   if (G.over) return;
   G.over = true;
   let stars = 0;
   if (win){
-    if (G.greenWave){ const pct = wavePct(); stars = 1 + (pct >= 30 ? 1 : 0) + (pct >= 55 ? 1 : 0); }
+    if (G.greenWave){ const pct = wavePct(); stars = 1 + (pct >= 20 ? 1 : 0) + (pct >= 35 ? 1 : 0); }
     else if (G.takt) stars = 1 + (G.maxJam < 60 ? 1 : 0) + (G.maxJam < 30 && G.crashes===0 ? 1 : 0);
     else stars = 1 + (G.crashes===0 ? 1 : 0) + (G.maxJam < 55 ? 1 : 0);
   }
@@ -1371,7 +1412,7 @@ function showResult(){
     : r.reason==='jam' ? 'Zu viel Stau! Alle hupen. Tipp: Schalte um, wenn auf der roten Seite viele Autos warten.' : 'Dreimal hat es gekracht. Tipp: Warte mit dem Umschalten, bis die Kreuzung frei ist.';
   if (G.takt){
     $('resText').innerHTML = r.win
-      ? (G.greenWave ? `<b>${wavePct()} %</b> der Autos ${DIRNAME[G.greenWave]} sind ohne Anhalten durchgefahren.` + (r.stars===3 ? ' Eine echte grüne Welle!' : ' Für drei Sterne braucht es 55 %.')
+      ? (G.greenWave ? `<b>${wavePct()} %</b> der Autos ${DIRNAME[G.greenWave]} sind ohne Anhalten durchgefahren.` + (r.stars===3 ? ' Eine echte grüne Welle!' : ' Für drei Sterne braucht es 35 %.')
         : r.stars===3 ? 'Deine Ampeln laufen perfekt. Kaum jemand musste lange warten!' : 'Geschafft! Für mehr Sterne: Stell die Grünzeiten so ein, dass das Stau-Meter unten bleibt.')
       : r.reason==='jam' ? 'Zu viel Stau! Tipp: Gib der Richtung mit den meisten Autos mehr Grün.' : $('resText').innerHTML;
   }
@@ -1399,17 +1440,24 @@ C.addEventListener('pointerdown', e => {
   const wx = (e.clientX - offX)/scale, wy = (e.clientY - offY)/scale;
   let best = null, bd = 1e9;
   for (const row of G.ints) for (const I of row){ const d = Math.hypot(I.x-wx, I.y-wy); if (d < bd){ bd = d; best = I; } }
-  if (best && bd < 110) (G.takt ? openTakt(best) : switchLight(best));
-  else if (G.takt) closeTakt();
+  if (G.takt){
+    for (const b of G.waveBtns) if (Math.hypot(b.x-wx, b.y-wy) < 36){ tapWave(b); return; }
+    if (best && bd < 230){
+      const dx = Math.abs(wx-best.x), dy = Math.abs(wy-best.y);
+      if (Math.max(dx,dy) < 30){ toast('Tippe auf eine <b>Straße</b>, nicht in die Mitte. Diese Straße bekommt dann mehr Grün.', 2.8); return; }
+      taktTap(best, dx > dy ? 'h' : 'v');
+    }
+    return;
+  }
+  if (best && bd < 110) switchLight(best);
 });
 addEventListener('keydown', e => {
   if (!G || !G.running || G.over) return;
-  if (e.key === 'Escape' && taktSel){ closeTakt(); return; }
   if (e.key === 'Escape' || e.key === 'p'){ togglePause(); return; }
   if (G.paused) return;
   const n = parseInt(e.key, 10);
   const all = G.ints.flat();
-  if (n >= 1 && n <= all.length) (G.takt ? openTakt : switchLight)(all[n-1]);
+  if (n >= 1 && n <= all.length && !G.takt) switchLight(all[n-1]);
   else if (e.key === ' ' && all.length === 1 && !G.takt){ e.preventDefault(); switchLight(all[0]); }
 });
 function togglePause(){
@@ -1437,52 +1485,44 @@ $('btnResNext').onclick = () => { const ref = G.ref, list = ref.set==='t' ? TAKT
 $('tabM').onclick = () => { mode = 'm'; buildLevels(); };
 $('tabT').onclick = () => { mode = 't'; buildLevels(); };
 $('btnSpeed').onclick = () => { if (!G) return; G.speed = G.speed===1 ? 2 : G.speed===2 ? 3 : 1; updateHUD(true); };
-$('tkClose').onclick = closeTakt;
-$('tkAll').onclick = () => { if (!taktSel) return; for (const J of G.ints.flat()){ J.prog.gH = taktSel.prog.gH; J.prog.gV = taktSel.prog.gV; J.pulse = 1; }
-  Snd.click(); toast('Alle Ampeln haben jetzt die gleichen Grünzeiten.', 2.5); refreshTakt(); };
-document.querySelectorAll('.stepb').forEach(b => b.onclick = () => adjTakt(b.dataset.k, +b.dataset.d));
+
 $('btnSound').onclick = () => { Snd.on = !Snd.on; $('btnSound').textContent = Snd.on ? '🔊' : '🔇'; Snd.init(); };
 
 /* =========================================================
-   Takt-Einstellfeld
+   Takt: auf die Straße tippen = diese Richtung bekommt mehr Grün
    ========================================================= */
-let taktSel = null;
-function openTakt(I){ if (!G || G.over) return; taktSel = I; I.pulse = 1; $('taktPanel').hidden = false; document.body.classList.add('panel-open'); Snd.click(); refreshTakt(); }
-function closeTakt(){ taktSel = null; $('taktPanel').hidden = true; document.body.classList.remove('panel-open'); }
-function fmt(x){ return String(Math.round(x*10)/10).replace('.', ','); }
-function refreshTakt(){
-  const I = taktSel; if (!I || !G) return;
-  $('tkTitle').textContent = 'Ampel ' + I.n;
-  $('tkH').textContent = I.prog.gH + ' s'; $('tkV').textContent = I.prog.gV + ' s';
-  $('tkCycle').textContent = 'Eine Runde dauert ' + fmt(cycleLen(I.prog)) + ' Sekunden.';
-  const first = I === G.ints[0][0], showOff = !!G.L.offsets && G.ints.flat().length > 1;
-  $('tkOffRow').hidden = !showOff || first; $('tkOffNote').hidden = !showOff || !first;
-  $('tkOff').textContent = Math.round(relOffset(I)) + ' s';
-  $('tkAll').hidden = G.ints.flat().length < 2;
-  drawCycle();
+const COL_H = '#2f7fd6', COL_V = '#f08c1f';
+function closeTakt(){}
+function taktTap(I, axis){
+  const P = I.prog, other = axis==='h' ? 'gV' : 'gH', mine = axis==='h' ? 'gH' : 'gV';
+  I.flash = axis; I.flashT = .9; I.pulse = 1;
+  if (P[other] <= 2){
+    toast(axis==='h' ? 'Links-rechts hat schon fast die ganze Zeit Grün!' : 'Oben-unten hat schon fast die ganze Zeit Grün!', 2.2);
+    Snd.tone(220,.12,'square',.04); return;
+  }
+  P[mine] += 2; P[other] -= 2;
+  stepProgram(I, 0); if (G.waveSel) applyWave();
+  G.taktTaps++;
+  const ax = axis==='h' ? I.x - STOP - 70 : I.x, ay = axis==='h' ? I.y : I.y - STOP - 70;
+  G.fx.push({k:'plus', x:ax, y:ay, txt:'+2 s', col: axis==='h' ? COL_H : COL_V, life:1.1, max:1.1});
+  Snd.tone(axis==='h' ? 660 : 880, .09, 'triangle', .07); Snd.tone(axis==='h' ? 990 : 1175, .1, 'triangle', .06, null, .07);
 }
-function adjTakt(k, d){
-  const I = taktSel; if (!I || !G) return;
-  if (k === 'off') I.segT -= d;                    // später grün = Programm etwas zurückstellen
-  else I.prog[k] = Math.max(2, Math.min(25, I.prog[k] + d));
-  stepProgram(I, 0); Snd.click(); refreshTakt();
+function applyWave(){
+  const w = G.waveSel; if (!w) return;
+  const list = crossings(w.axis, w.road); if (w.dir < 0) list.reverse();
+  const startOf = I => w.axis==='h' ? phaseTime(I) : phaseTime(I) - (I.prog.gH + YELLOW + ALLRED);
+  const s0 = startOf(list[0].I);
+  for (let k=1;k<list.length;k++){
+    const I = list[k].I, c = cycleLen(I.prog), d = Math.abs(list[k].c - list[0].c) / 105;
+    let diff = (startOf(I) - (s0 - d)) % c; if (diff > c/2) diff -= c; if (diff < -c/2) diff += c;
+    I.segT -= diff; stepProgram(I, 0); I.flash = w.axis; I.flashT = 1.2;
+  }
 }
-function drawCycle(){
-  const cv = $('tkBar'), I = taktSel; if (!I || !cv.clientWidth) return;
-  const w = cv.clientWidth, h = 44;
-  if (cv.width !== Math.round(w*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,w,h);
-  const d = segs(I), tot = d.reduce((a,b)=>a+b,0), cols = ['#2ecc71','#ffd23f','#ff6b6b','#2ecc71','#ffd23f','#ff6b6b'];
-  c.save(); rr(c, 0, 6, w, 30, 10); c.clip();
-  let x = 0;
-  for (let k=0;k<6;k++){ const sw = d[k]/tot*w; c.fillStyle = cols[k]; c.fillRect(x, 6, sw+.5, 30);
-    if ((k===0 || k===3) && sw > 34){ c.fillStyle = '#fff'; c.font = '700 15px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText((k===0 ? '↔ ' : '↕ ') + d[k] + ' s', x + sw/2, 22); }
-    x += sw; }
-  c.restore();
-  const px = Math.min(w-2, Math.max(2, phaseTime(I)/tot*w));
-  c.fillStyle = '#233047'; c.fillRect(px-1.5, 2, 3, 38);
-  c.beginPath(); c.moveTo(px-6, 0); c.lineTo(px+6, 0); c.lineTo(px, 7); c.closePath(); c.fill();
+function tapWave(b){
+  const same = G.waveSel && G.waveSel.axis===b.axis && G.waveSel.road===b.road && G.waveSel.dir===b.dir;
+  G.waveSel = same ? null : {axis:b.axis, road:b.road, dir:b.dir};
+  if (G.waveSel){ applyWave(); toast('🌊 Grüne Welle für Autos <b>' + DIRNAME[b.axis==='h' ? (b.dir>0?'E':'W') : (b.dir>0?'S':'N')] + '</b>!', 2.8); Snd.win(); }
+  else { toast('Grüne Welle ausgeschaltet.', 2); Snd.click(); }
 }
 
 /* =========================================================
@@ -1494,7 +1534,6 @@ function frame(now){
   if (toastTimer > 0){ toastTimer -= dt; if (toastTimer <= 0) $('toast').classList.remove('show'); }
   const sp = (G && G.takt && G.running && !G.paused && !G.over) ? G.speed : 1;
   for (let k=0;k<sp;k++) update(dt);
-  if (taktSel){ drawCycle(); if (Math.random() < .1) $('tkOff').textContent = Math.round(relOffset(taktSel)) + ' s'; }
   draw();
   requestAnimationFrame(frame);
 }
@@ -1505,7 +1544,7 @@ requestAnimationFrame(frame);
 
 // Test-Schnittstelle (für automatische Tests)
 window.__ampel = {
-  get G(){ return G; }, LEVELS, TAKT_LEVELS, stepProgram, cycleLen, relOffset, openTakt, closeTakt, wavePct, startLevel(i){ startLevel(i); show(null); fit(); }, update, switchLight, lightFor, STOP, R,
+  get G(){ return G; }, LEVELS, TAKT_LEVELS, stepProgram, cycleLen, relOffset, taktTap, tapWave, applyWave, wavePct, startLevel(i){ startLevel(i); show(null); fit(); }, update, switchLight, lightFor, STOP, R,
 };
 })();
 </script>
